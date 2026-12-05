@@ -1,0 +1,2005 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>简易库存管理系统</title>
+<style>
+  /* ===== 主题变量 ===== */
+  :root {
+    --primary: #14b8a6;       /* 青绿色主色 */
+    --primary-dark: #0d9488;
+    --primary-light: #5eead4;
+    --bg: #f4f5f7;
+    --card-radius: 16px;
+    --btn-radius: 10px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+         background: var(--bg); color: #1f2937; height: 100vh; display: flex; flex-direction: column; }
+
+  /* ===== 顶部 header ===== */
+  .header {
+    height: 64px; background: #fff; display: flex; align-items: center; padding: 0 28px;
+    box-shadow: 0 1px 0 rgba(0,0,0,.04); position: relative; z-index: 10;
+  }
+  .header .brand { display: flex; align-items: center; gap: 12px; font-weight: bold; font-size: 17px; letter-spacing: .5px; }
+  .header .brand .brand-icon {
+    width: 32px; height: 32px; border-radius: 8px;
+    background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+    display: flex; align-items: center; justify-content: center; color: #fff; font-size: 16px;
+  }
+  .header-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+  .user-badge { background: #f3f4f6; padding: 5px 12px; border-radius: 20px; font-size: 13px; color: #374151; font-weight: 500; }
+
+  /* ===== 登录遮罩 ===== */
+  .login-mask {
+    position: fixed; inset: 0; background: linear-gradient(135deg, #f0fdfa, #f3f4f6);
+    display: flex; align-items: center; justify-content: center; z-index: 9999;
+  }
+  .login-card {
+    background: #fff; padding: 48px 44px 36px; border-radius: 20px;
+    width: 400px; box-shadow: 0 20px 60px rgba(0,0,0,.08), 0 4px 12px rgba(0,0,0,.03);
+    border: 1px solid #f3f4f6;
+  }
+  .login-logo {
+    width: 64px; height: 64px; border-radius: 16px; margin: 0 auto 20px;
+    background: linear-gradient(135deg, var(--primary), var(--primary-dark));
+    display: flex; align-items: center; justify-content: center; font-size: 28px;
+  }
+  .login-title { font-size: 22px; font-weight: 700; text-align: center; color: #111827; }
+  .login-sub { text-align: center; color: #9ca3af; font-size: 13px; margin: 6px 0 28px; }
+  .login-field { margin-bottom: 16px; }
+  .login-field label { display: block; font-size: 13px; color: #4b5563; margin-bottom: 6px; font-weight: 500; }
+  .login-field input {
+    width: 100%; padding: 11px 14px; border: 1.5px solid #e5e7eb; border-radius: 10px;
+    font-size: 14px; outline: none; transition: border-color .15s, box-shadow .15s; box-sizing: border-box;
+  }
+  .login-field input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(20,184,166,.1); }
+  .login-btn { width: 100%; margin-top: 8px; padding: 12px; font-size: 15px; }
+  .login-err { background: #fef2f2; padding: 8px 12px; border-radius: 8px; font-size: 13px; margin-bottom: 10px; text-align: center; }
+  .login-hint { text-align: center; font-size: 12px; color: #9ca3af; margin-top: 18px; }
+
+  /* ===== 顶部 tab 导航 ===== */
+  .topnav { display: flex; gap: 4px; margin-left: 40px; }
+  .topnav a {
+    padding: 8px 18px; border-radius: var(--btn-radius);
+    font-size: 14px; font-weight: 500; color: #6b7280;
+    cursor: pointer; transition: all .18s; position: relative;
+  }
+  .topnav a:hover { background: #f3f4f6; color: #1f2937; }
+  .topnav a.active { background: #ecfdf5; color: var(--primary-dark); font-weight: 600; }
+  .topnav a .badge {
+    position: absolute; top: 2px; right: 4px;
+    background: #ef4444; color: #fff; font-size: 11px;
+    min-width: 16px; height: 16px; border-radius: 8px;
+    display: flex; align-items: center; justify-content: center; padding: 0 5px;
+  }
+
+  /* ===== 主内容 ===== */
+  html, body { height: 100%; }
+  .main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;  /* 锁死 main 高度，让 content 撑满后内部滚动 */
+    min-height: 0;     /* flex 子项能收缩到比内容小 */
+  }
+  .content {
+    flex: 1;
+    overflow-y: auto;
+    padding: 28px;
+    min-height: 0;
+    height: 0;         /* 让 flex:1 配合 min-height:0 精确计算 */
+  }
+
+  /* sticky th 的 top = content padding-top（28px），让表头粘在内容区内边界 */
+  th {
+    background: #fafafa; font-weight: 600; color: #6b7280; font-size: 13px;
+    position: sticky; top: 0; z-index: 5;
+    box-shadow: 0 1px 0 #e5e7eb;
+  }
+  /* 表格放在 content 有 padding，th sticky 的 top:0 会贴到 content 顶部（padding 内边界）*/
+  /* 但 content 有 padding-top:28px，th 在 padding 下方，所以 top:0 其实是贴到 padding 内边界，正确 */
+
+  /* ===== 页面标题 ===== */
+  .page-header { margin-bottom: 24px; display: flex; align-items: center; justify-content: space-between; }
+  .page-title { font-size: 24px; font-weight: 700; color: #0f172a; }
+  .page-sub { font-size: 13px; color: #9ca3af; margin-top: 4px; }
+
+  /* ===== 仪表盘统计卡片 ===== */
+  .cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 24px; }
+  .card {
+    background: #fff; border-radius: var(--card-radius); padding: 22px 24px;
+    box-shadow: 0 2px 8px rgba(0,0,0,.04); display: flex; flex-direction: column; gap: 6px;
+  }
+  .card .label { font-size: 13px; color: #9ca3af; }
+  .card .value { font-size: 30px; font-weight: 700; color: var(--primary); line-height: 1.1; }
+  .card.green .value { color: var(--primary); }
+  .card.blue  .value { color: #6366f1; }
+  .card.orange.value { color: #f59e0b; }
+  .card.red   .value { color: #ef4444; }
+  .card.red { border: 1px solid #fecaca; background: #fff5f5; }
+
+  /* ===== 预警醒目横幅 ===== */
+  .alert-banner {
+    background: linear-gradient(135deg, #fff7ed, #fffbeb);
+    border: 1px solid #fed7aa; border-left: 4px solid #f59e0b;
+    padding: 14px 20px; border-radius: var(--card-radius);
+    margin-bottom: 20px; cursor: pointer; transition: transform .15s;
+  }
+  .alert-banner:hover { transform: translateY(-1px); box-shadow: 0 4px 12px rgba(245,158,11,.12); }
+  .alert-banner .title { font-weight: bold; color: #c2410c; margin-bottom: 4px; font-size: 15px; }
+  .alert-banner .desc { font-size: 13px; color: #9a3412; }
+
+  /* ===== 表格 ===== */
+  .toolbar { display: flex; gap: 10px; margin-bottom: 14px; align-items: center; flex-wrap: wrap; }
+  .toolbar input[type=text], .toolbar select {
+    padding: 9px 14px; border: 1px solid #e5e7eb; border-radius: var(--btn-radius);
+    font-size: 14px; outline: none; background: #fff;
+  }
+  .toolbar input[type=text]:focus, .toolbar select:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(20,184,166,.1); }
+  table {
+    width: 100%; background: #fff; border-collapse: separate; border-spacing: 0;
+    border-radius: var(--card-radius);
+    box-shadow: 0 2px 8px rgba(0,0,0,.04);
+  }
+  th, td { padding: 12px 16px; text-align: left; font-size: 14px; border-bottom: 1px solid #f3f4f6; }
+  th {
+    background: #fafafa; font-weight: 600; color: #6b7280; font-size: 13px;
+    position: sticky; top: 28px; z-index: 5;
+    box-shadow: 0 1px 0 #e5e7eb;
+  }
+  th:not(:last-child) { border-right: 1px solid #f3f4f6; }
+  tbody tr:hover td { background: #f9fafb; }
+  .low-stock td { background: #fff5f5 !important; }
+
+  /* ===== 按钮 ===== */
+  button { padding: 9px 18px; border: none; border-radius: var(--btn-radius); cursor: pointer; font-size: 14px; transition: all .15s; font-weight: 500; }
+  .btn-primary { background: var(--primary); color: #fff; }
+  .btn-primary:hover { background: var(--primary-dark); }
+  .btn-danger { background: #ef4444; color: #fff; }
+  .btn-danger:hover { background: #dc2626; }
+  .btn-success { background: var(--primary); color: #fff; }
+  .btn-success:hover { background: var(--primary-dark); }
+  .btn-ghost { background: #f3f4f6; color: #374151; }
+  .btn-ghost:hover { background: #e5e7eb; }
+  .btn-link { background: none; color: var(--primary); padding: 4px 8px; font-weight: 500; }
+  .btn-link:hover { text-decoration: underline; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+
+  /* ===== 悬浮加号按钮 ===== */
+  .fab {
+    position: fixed; right: 32px; bottom: 32px;
+    width: 56px; height: 56px; border-radius: 50%;
+    background: var(--primary); color: #fff; font-size: 28px; font-weight: 300;
+    border: none; box-shadow: 0 6px 20px rgba(20,184,166,.35);
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer; transition: transform .18s; z-index: 50;
+  }
+  .fab:hover { transform: scale(1.08); background: var(--primary-dark); }
+
+  /* ===== 模态框 ===== */
+  .modal-mask { position: fixed; inset: 0; background: rgba(15,23,42,.4); display: flex; align-items: center; justify-content: center; z-index: 100; backdrop-filter: blur(2px); }
+  .modal { background: #fff; border-radius: var(--card-radius); width: 500px; max-height: 85vh; overflow-y: auto; box-shadow: 0 20px 60px rgba(0,0,0,.2); }
+  .modal-header { padding: 20px 24px; border-bottom: 1px solid #f3f4f6; font-size: 16px; font-weight: 600; color: #0f172a; }
+  .modal-body { padding: 24px; }
+  .modal-footer { padding: 14px 24px; border-top: 1px solid #f3f4f6; display: flex; justify-content: flex-end; gap: 10px; }
+  .form-row { margin-bottom: 14px; }
+  .form-row label { display: block; font-size: 13px; color: #6b7280; margin-bottom: 6px; font-weight: 500; }
+  .form-row input, .form-row select, .form-row textarea {
+    width: 100%; padding: 10px 14px; border: 1px solid #e5e7eb; border-radius: var(--btn-radius);
+    font-size: 14px; outline: none; font-family: inherit; background: #fff;
+  }
+  .form-row textarea { resize: vertical; min-height: 60px; }
+  .form-row input:focus, .form-row select:focus, .form-row textarea:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(20,184,166,.1); }
+  .form-row input[type=date] { padding: 8px 14px; }
+
+  /* ===== Toast ===== */
+  .toast-wrap { position: fixed; top: 24px; right: 24px; z-index: 200; display: flex; flex-direction: column; gap: 10px; }
+  .toast { padding: 12px 20px; border-radius: var(--btn-radius); color: #fff; font-size: 14px; box-shadow: 0 8px 24px rgba(0,0,0,.15); animation: slideIn .25s cubic-bezier(.2,.8,.2,1); min-width: 220px; }
+  .toast.ok { background: var(--primary); }
+  .toast.err { background: #ef4444; }
+  .toast.warn { background: #f59e0b; }
+  @keyframes slideIn { from { transform: translateX(120%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+  .empty { text-align: center; color: #9ca3af; padding: 60px 0; font-size: 14px; }
+  .no-perm { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 320px; text-align: center; }
+  .section-title { font-size: 16px; font-weight: 600; margin-bottom: 14px; color: #0f172a; }
+  .hidden { display: none !important; }
+
+  /* 标签 */
+  .tag-warn { display: inline-block; padding: 3px 10px; border-radius: 10px; font-size: 12px; background: #fef2f2; color: #dc2626; font-weight: 500; }
+  .tag-safe { display: inline-block; padding: 3px 10px; border-radius: 10px; font-size: 12px; background: #ecfdf5; color: var(--primary-dark); font-weight: 500; }
+</style>
+</head>
+<body>
+
+<!-- ===== 顶部 header + tab 导航 ===== -->
+<div class="header">
+  <div class="brand">
+    <div class="brand-icon">📦</div>
+    <span>库存管理系统</span>
+  </div>
+  <nav class="topnav" id="topNav">
+    <a data-page="dashboard" class="active">🏠 首页</a>
+    <a data-page="products">📋 商品</a>
+    <a data-page="inbound">📥 入库</a>
+    <a data-page="outbound">📤 领用</a>
+    <a data-page="warn">⚠️ 预警 <span class="badge" id="navWarnBadge" style="display:none">0</span></a>
+    <a data-page="query">🔍 查询</a>
+    <a data-page="import">📤 导入</a>
+  </nav>
+  <div class="header-right" id="headerRight"></div>
+</div>
+
+<!-- ===== 主区 ===== -->
+<div class="main">
+  <div class="content" id="content">
+    <!-- 动态渲染 -->
+  </div>
+</div>
+
+<!-- 悬浮加号（快速新增） -->
+<button class="fab" title="快速新增" onclick="quickAdd()">+</button>
+
+<!-- Toast 容器 -->
+<div class="toast-wrap" id="toastWrap"></div>
+
+<!-- SheetJS (xlsx) CDN -->
+<script src="./xlsx.full.min.js"
+        onerror="this.onerror=null;this.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'"></script>
+
+<script>
+/* =========================================================
+   数据层 —— 全部走 localStorage
+   ========================================================= */
+const DB = {
+  KP: 'inv_products',
+  KI: 'inv_inbound',
+  KO: 'inv_outbound',
+  KF: 'inv_staff',
+  KL: 'inv_locations',
+
+  // 默认储存地点（可在人员管理页面维护扩展）
+  DEFAULT_LOCATIONS: ['开发餐厅', '宿舍餐厅', 'A栋宿舍', 'I栋宿舍'],
+
+  getLocations() {
+    const arr = JSON.parse(localStorage.getItem(this.KL) || 'null');
+    if (arr && arr.length) return arr;
+    return this.DEFAULT_LOCATIONS.slice();
+  },
+  saveLocations(arr) { localStorage.setItem(this.KL, JSON.stringify(arr)); },
+
+  getProducts() { return JSON.parse(localStorage.getItem(this.KP) || '[]'); },
+  saveProducts(arr) { localStorage.setItem(this.KP, JSON.stringify(arr)); },
+
+  getInbound() { return JSON.parse(localStorage.getItem(this.KI) || '[]'); },
+  saveInbound(arr) { localStorage.setItem(this.KI, JSON.stringify(arr)); },
+
+  getOutbound() { return JSON.parse(localStorage.getItem(this.KO) || '[]'); },
+  saveOutbound(arr) { localStorage.setItem(this.KO, JSON.stringify(arr)); },
+
+  // ---------- 操作日志 ----------
+  LOG_KEY: 'inv_logs',
+  LOG_MAX: 5000,    // 超过自动截断最早的
+  addLog(action, detail) {
+    const u = (() => { try { return JSON.parse(sessionStorage.getItem('inv_user') || 'null'); } catch(e) { return null; } })();
+    const list = JSON.parse(localStorage.getItem(this.LOG_KEY) || '[]');
+    list.push({
+      time: new Date().toISOString(),
+      username: u ? u.username : '(未登录)',
+      role: u ? u.role : '',
+      action: action,
+      detail: detail || ''
+    });
+    if (list.length > this.LOG_MAX) list.splice(0, list.length - this.LOG_MAX);
+    localStorage.setItem(this.LOG_KEY, JSON.stringify(list));
+  },
+  getLogs() { return JSON.parse(localStorage.getItem(this.LOG_KEY) || '[]').reverse(); },  // 最新在前
+  clearLogs() { localStorage.setItem(this.LOG_KEY, '[]'); },
+
+  getStaff() { return JSON.parse(localStorage.getItem(this.KF) || '[]'); },
+  saveStaff(arr) { localStorage.setItem(this.KF, JSON.stringify(arr)); },
+
+  genProductId() {
+    const list = this.getProducts();
+    let max = 0;
+    for (const p of list) {
+      // 健壮解析：先尝试 "P" 后的数字，不行再匹配第一个连续数字串
+      const id = p.id || '';
+      let n = parseInt(id.replace(/^P/i, ''), 10);
+      if (isNaN(n)) {
+        const m = id.match(/\d+/);
+        n = m ? parseInt(m[0], 10) : 0;
+      }
+      if (n > max) max = n;
+    }
+    return 'P' + String(max + 1).padStart(4, '0');
+  },
+  genInboundId() {
+    const now = new Date();
+    const head = 'IN' + now.getFullYear() + String(now.getMonth()+1).padStart(2,'0') + String(now.getDate()).padStart(2,'0');
+    const list = this.getInbound().filter(x => x.id && x.id.startsWith(head));
+    return head + String(list.length + 1).padStart(4, '0');
+  },
+  genOutboundId() {
+    const now = new Date();
+    const head = 'OUT' + now.getFullYear() + String(now.getMonth()+1).padStart(2,'0') + String(now.getDate()).padStart(2,'0');
+    const list = this.getOutbound().filter(x => x.id && x.id.startsWith(head));
+    return head + String(list.length + 1).padStart(4, '0');
+  },
+
+  // 计算某商品当前库存（Math.round 防止浮点残留，所有数量都是整数）
+  stockOf(productId) {
+    const inb = this.getInbound().filter(x => x.productId === productId).reduce((s, x) => s + Number(x.qty||0), 0);
+    const out = this.getOutbound().filter(x => x.productId === productId).reduce((s, x) => s + Number(x.qty||0), 0);
+    return Math.round(inb - out);
+  },
+
+  // 全部商品的"当前库存视图"
+  productStocks() {
+    return this.getProducts().map(p => ({
+      ...p,
+      currentStock: this.stockOf(p.id)
+    }));
+  },
+
+  // 预警商品
+  warnList() {
+    return this.productStocks().filter(p => p.safetyStock != null && p.safetyStock !== '' && p.currentStock <= Number(p.safetyStock));
+  }
+};
+
+/* =========================================================
+   工具函数
+   ========================================================= */
+function toast(msg, type='ok') {
+  const el = document.createElement('div');
+  el.className = 'toast ' + type;
+  el.textContent = msg;
+  document.getElementById('toastWrap').appendChild(el);
+  setTimeout(() => el.remove(), 2500);
+}
+
+function $(sel) { return document.querySelector(sel); }
+function h(tag, attrs={}, children=[]) {
+  const el = document.createElement(tag);
+  Object.entries(attrs).forEach(([k, v]) => {
+    if (k === 'class') el.className = v;
+    else if (k === 'style') el.style.cssText = v;
+    else if (k.startsWith('on') && typeof v === 'function') el.addEventListener(k.slice(2).toLowerCase(), v);
+    else if (v !== undefined && v !== null) el.setAttribute(k, v);
+  });
+  (Array.isArray(children) ? children : [children]).forEach(c => {
+    if (c == null || c === '') return;
+    if (typeof c === 'string' || typeof c === 'number' || typeof c === 'boolean') el.appendChild(document.createTextNode(String(c)));
+    else el.appendChild(c);
+  });
+  return el;
+}
+function confirmDialog(msg) {
+  return new Promise(res => {
+    const mask = h('div', { class: 'modal-mask' });
+    const modal = h('div', { class: 'modal' }, [
+      h('div', { class: 'modal-header' }, '确认操作'),
+      h('div', { class: 'modal-body', style: 'white-space:pre-wrap;line-height:1.7' }, msg),
+      h('div', { class: 'modal-footer' }, [
+        h('button', { class: 'btn-ghost', onclick: () => { mask.remove(); res(false); } }, '取消'),
+        h('button', { class: 'btn-primary', onclick: () => { mask.remove(); res(true); } }, '确认')
+      ])
+    ]);
+    mask.appendChild(modal);
+    mask.addEventListener('click', e => { if (e.target === mask) { mask.remove(); res(false); } });
+    document.body.appendChild(mask);
+  });
+}
+function pad(n) { return Number(n).toFixed(2).replace(/\.?0+$/, '') || '0'; }
+function today() { const d = new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+
+/* =========================================================
+   模态框 —— 通用表单
+   ========================================================= */
+function openFormModal(title, fields, onSubmit, opts) {
+  opts = opts || {};
+  const mask = h('div', { class: 'modal-mask' });
+  const byName = {};  // 收集所有字段 input 的引用
+  const modal = h('div', { class: 'modal' }, [
+    h('div', { class: 'modal-header' }, title),
+    h('div', { class: 'modal-body' }, fields.map((f, idx) => {
+      const row = h('div', { class: 'form-row' });
+      row.appendChild(h('label', {}, f.label + (f.required ? ' *' : '')));
+
+      if (f.type === 'textarea') {
+        const el = h('textarea', { name: f.name, placeholder: f.placeholder||'', ...(f.value != null ? { value: f.value } : {}) });
+        row.appendChild(el);
+        byName[f.name] = el;
+      } else if (f.type === 'select') {
+        const sel = h('select', { name: f.name, ...(f.value != null ? { value: f.value } : {}) });
+        (f.options || []).forEach(opt => sel.appendChild(h('option', { value: opt.value }, opt.label)));
+        // f.value 预填（h() 设置属性会先于 appendChild 生效）
+        if (f.value != null) sel.value = f.value;
+        row.appendChild(sel);
+        byName[f.name] = sel;
+      } else if (f.type === 'datalist') {
+        const dlId = 'dl_' + f.name + '_' + idx;
+        const input = h('input', { type: 'text', name: f.name, list: dlId, placeholder: f.placeholder || '可从名单选择，也可手动输入', ...(f.value != null ? { value: f.value } : {}) });
+        const dl = h('datalist', { id: dlId });
+        (f.options || []).forEach(v => dl.appendChild(h('option', { value: v })));
+        row.appendChild(input); row.appendChild(dl);
+        byName[f.name] = input;
+      } else if (f.type === 'combo') {
+        /* ------ 可搜索下拉 ------ */
+        const opts = f.options || [];
+        const sel = h('div', { style: 'position:relative' });
+        const input = h('input', {
+          type: 'text',
+          placeholder: f.placeholder || '🔍 输入关键词搜索，或点击右侧箭头选择',
+          ...(f.value != null ? { value: f.value } : {})
+        });
+        const hiddenInput = h('input', { type: 'hidden', name: f.name });
+        if (f.value) hiddenInput.value = f.value;
+        const listBox = h('div', {
+          style: 'position:absolute;top:100%;left:0;right:0;background:#fff;border:1px solid #e5e7eb;border-radius:8px;margin-top:4px;max-height:260px;overflow-y:auto;box-shadow:0 8px 20px rgba(0,0,0,.12);z-index:20;display:none;'
+        });
+        const caret = h('div', {
+          style: 'position:absolute;right:10px;top:50%;transform:translateY(-50%);cursor:pointer;color:#9ca3af;font-size:12px;z-index:2;'
+        }, '▾');
+
+        function renderList(filter = '') {
+          listBox.innerHTML = '';
+          const kw = String(filter).trim().toLowerCase();
+          const matched = opts.filter(o =>
+            !kw ||
+            (o.label || '').toLowerCase().includes(kw) ||
+            (o.value || '').toLowerCase().includes(kw)
+          );
+          if (matched.length === 0) {
+            listBox.appendChild(h('div', { style: 'padding:10px 12px;color:#9ca3af;font-size:13px' }, '没有匹配项'));
+          } else {
+            matched.forEach(opt => {
+              const item = h('div', {
+                style: 'padding:9px 12px;cursor:pointer;font-size:14px;border-bottom:1px solid #f3f4f6;transition:background .12s',
+                onmouseover: () => item.style.background = '#f0fdfa',
+                onmouseout: () => item.style.background = '',
+                onclick: () => {
+                  input.value = opt.label;
+                  hiddenInput.value = opt.value;
+                  listBox.style.display = 'none';
+                  if (f.onChange) f.onChange(opt.value, opt);
+                }
+              }, opt.label);
+              listBox.appendChild(item);
+            });
+          }
+          listBox.style.display = 'block';
+        }
+
+        input.addEventListener('focus', () => renderList(input.value));
+        input.addEventListener('input', () => { hiddenInput.value = ''; renderList(input.value); });
+        input.addEventListener('blur', () => {
+          setTimeout(() => {
+            listBox.style.display = 'none';
+            // 没选中的话，尝试模糊匹配
+            if (!hiddenInput.value) {
+              const match = opts.find(o => String(o.label).toLowerCase() === input.value.toLowerCase() || String(o.value).toLowerCase() === input.value.toLowerCase());
+              if (match) { hiddenInput.value = match.value; input.value = match.label; if (f.onChange) f.onChange(match.value, match); }
+            }
+          }, 150);
+        });
+        input.addEventListener('keydown', e => {
+          if (e.key === 'Escape') listBox.style.display = 'none';
+        });
+
+        sel.appendChild(hiddenInput);
+        sel.appendChild(input);
+        sel.appendChild(caret);
+        sel.appendChild(listBox);
+
+        // 点箭头切换（此时 caret 已挂载到 DOM，可直接绑定）
+        caret.addEventListener('mousedown', e => {
+          e.preventDefault();          // 防止 input 失焦触发 blur 的延时收起
+          e.stopPropagation();
+          if (listBox.style.display === 'block') {
+            listBox.style.display = 'none';
+          } else {
+            input.focus();
+            renderList(input.value);
+          }
+        });
+        row.appendChild(sel);
+        byName[f.name] = hiddenInput;
+        byName[f.name + '_display'] = input;
+      } else {
+        const el = h('input', { type: f.type || 'text', name: f.name, placeholder: f.placeholder||'', ...(f.value != null ? { value: f.value } : {}), step: f.step||undefined });
+        row.appendChild(el);
+        byName[f.name] = el;
+      }
+      return row;
+    })),
+    h('div', { class: 'modal-footer' }, [
+      h('button', { class: 'btn-ghost', onclick: () => mask.remove() }, '取消'),
+      h('button', { class: 'btn-primary', onclick: () => {
+        const data = {};
+        mask.querySelectorAll('[name]').forEach(inp => data[inp.name] = inp.value.trim());
+        const err = onSubmit(data, byName);
+        if (err === true) { mask.remove(); }
+        else if (typeof err === 'string') { toast(err, 'err'); }
+      } }, '保存')
+    ])
+  ]);
+  mask.appendChild(modal);
+  // 应用 prefill（编辑模式预填当前值）
+  if (opts.prefill) {
+    Object.entries(opts.prefill).forEach(([k, v]) => {
+      if (byName[k]) byName[k].value = v;
+      if (byName[k + '_display']) byName[k + '_display'].value = v;
+    });
+  }
+  mask.addEventListener('click', e => { if (e.target === mask) mask.remove(); });
+  document.body.appendChild(mask);
+  return byName;
+}
+
+/* =========================================================
+   页面渲染
+   ========================================================= */
+const pages = {};
+
+/* ---------- 首页仪表盘 ---------- */
+pages.dashboard = {
+  title: '首页仪表盘',
+  render() {
+    const products = DB.getProducts();
+    const inb = DB.getInbound();
+    const out = DB.getOutbound();
+    const warns = DB.warnList();
+
+    const c = $('#content');
+    c.innerHTML = '';
+    c.appendChild(h('div', { class: 'page-header' }, [
+      h('div', {}, [ h('div', { class: 'page-title' }, this.title) ])
+    ]));
+
+    // 预警横幅
+    if (warns.length > 0) {
+      const topWarn = warns.slice(0, 3).map(w => `${w.name} (${w.spec||''}) 仅剩 ${w.currentStock}${w.unit||''}，安全 ${w.safetyStock}${w.unit||''}`).join('；');
+      c.appendChild(h('div', { class: 'alert-banner', onclick: () => navigate('warn') }, [
+        h('div', { class: 'title' }, `⚠️ 有 ${warns.length} 种商品库存低于安全线`),
+        h('div', { class: 'desc' }, topWarn + (warns.length > 3 ? ' …… 点击查看全部' : '  点击跳转预警页'))
+      ]));
+    }
+
+    c.appendChild(h('div', { class: 'cards' }, [
+      h('div', { class: 'card blue' }, [
+        h('div', { class: 'label' }, '商品种类'),
+        h('div', { class: 'value' }, products.length)
+      ]),
+      h('div', { class: 'card green' }, [
+        h('div', { class: 'label' }, '累计入库单'),
+        h('div', { class: 'value' }, inb.length)
+      ]),
+      h('div', { class: 'card orange' }, [
+        h('div', { class: 'label' }, '累计领用单'),
+        h('div', { class: 'value' }, out.length)
+      ]),
+      h('div', { class: 'card red' }, [
+        h('div', { class: 'label' }, '库存预警商品'),
+        h('div', { class: 'value' }, warns.length)
+      ])
+    ]));
+
+    // 最近入库/领用
+    c.appendChild(h('div', { class: 'section-title' }, '最近入库'));
+    const inbTable = buildTable(['单号', '日期', '商品', '数量', '单价', '经办人', '备注'],
+      inb.slice(-5).reverse().map(x => [x.id, x.date, x.productName, x.qty, x.price||'-', x.operator||'-', x.remark||'-']));
+    c.appendChild(inbTable || h('div', { class: 'empty' }, '暂无入库记录'));
+
+    c.appendChild(h('div', { class: 'section-title', style: 'margin-top:24px' }, '最近领用'));
+    const outTable = buildTable(['单号', '日期', '商品', '数量', '领用人', '用途', '备注'],
+      out.slice(-5).reverse().map(x => [x.id, x.date, x.productName, x.qty, x.user||'-', x.purpose||'-', x.remark||'-']));
+    c.appendChild(outTable || h('div', { class: 'empty' }, '暂无领用记录'));
+  }
+};
+
+function buildTable(headers, rows) {
+  if (!rows || rows.length === 0) return null;
+  const thead = h('thead', {}, h('tr', {}, headers.map(hh => h('th', {}, hh))));
+  const tbody = h('tbody', {}, rows.map(r => h('tr', {}, r.map(cell => h('td', {}, String(cell))))));
+  return h('table', {}, [thead, tbody]);
+}
+
+/* ---------- 商品管理 ---------- */
+pages.products = {
+  title: '商品管理',
+  render() {
+    const c = $('#content');
+    c.innerHTML = '';
+    const isAdmin = hasRole('admin');
+    c.appendChild(h('div', { class: 'page-header' }, [
+      h('div', {}, [ h('div', { class: 'page-title' }, this.title) ]),
+      isAdmin ? null : h('span', { class: 'tag-safe', style: 'margin-left:12px' }, '🔒 只读模式（仅管理员可编辑）')
+    ]));
+    let list = DB.productStocks();
+    let keyword = '';
+
+    const refresh = () => {
+      list = DB.productStocks();
+      if (keyword) {
+        const k = keyword.toLowerCase();
+        list = list.filter(p => (p.id||'').toLowerCase().includes(k) || (p.name||'').toLowerCase().includes(k));
+      }
+      renderTable();
+      updateNavBadge();
+    };
+
+    const renderTable = () => {
+      const wrap = document.getElementById('prodTableWrap');
+      wrap.innerHTML = '';
+      if (list.length === 0) {
+        wrap.appendChild(h('div', { class: 'empty' }, keyword ? '未找到匹配的商品' : '还没有商品，点击"新增商品"开始吧'));
+        return;
+      }
+      const thead = h('thead', {}, h('tr', {}, [
+        h('th', {}, '商品编号'),
+        h('th', {}, '商品名称'),
+        h('th', {}, '规格型号'),
+        h('th', {}, '单位'),
+        h('th', {}, '储存地点'),
+        h('th', {}, '安全库存'),
+        h('th', {}, '当前库存'),
+        h('th', {}, '状态'),
+        h('th', {}, '操作')
+      ]));
+      const tbody = h('tbody', {}, list.map(p => {
+        const isWarn = p.safetyStock != null && p.safetyStock !== '' && p.currentStock <= Number(p.safetyStock);
+        return h('tr', { class: isWarn ? 'low-stock' : '' }, [
+          h('td', {}, p.id),
+          h('td', {}, p.name),
+          h('td', {}, p.spec || '-'),
+          h('td', {}, p.unit || '-'),
+          h('td', {}, p.location || '-'),
+          h('td', {}, p.safetyStock != null && p.safetyStock !== '' ? p.safetyStock : '-'),
+          h('td', {}, p.currentStock),
+          h('td', {}, isWarn
+            ? h('span', { class: 'tag-warn' }, '⚠️ 库存不足')
+            : h('span', { class: 'tag-safe' }, '✓ 正常')),
+          h('td', {}, [
+            isAdmin ? h('button', { class: 'btn-link', onclick: () => editProduct(p) }, '编辑') : null,
+            isAdmin ? h('button', { class: 'btn-link', style: 'color:#dc2626', onclick: () => deleteProduct(p) }, '删除') : null,
+            !isAdmin ? h('span', { style: 'color:#d1d5db' }, '—') : null
+          ])
+        ]);
+      }));
+      wrap.appendChild(h('table', {}, [thead, tbody]));
+    };
+
+    c.appendChild(h('div', { class: 'toolbar' }, [
+      h('input', { type: 'text', placeholder: '按名称/编号搜索', oninput: e => { keyword = e.target.value; refresh(); } }),
+      isAdmin ? h('button', { class: 'btn-primary', onclick: () => addProduct() }, '+ 新增商品') : null
+    ]));
+    c.appendChild(h('div', { id: 'prodTableWrap' }));
+    refresh();
+  }
+};
+
+function addProduct() {
+  if (!hasRole('admin')) return toast('只有管理员可以新增/编辑商品', 'err');
+  openFormModal('新增商品', [
+    // 商品编号完全隐藏，系统自动生成（防用户误填重复）
+    { label: '商品名称', name: 'name', required: true },
+    { label: '规格型号', name: 'spec' },
+    { label: '单位', name: 'unit', placeholder: '如 个、箱、千克' },
+    { label: '储存地点', name: 'location', type: 'datalist', options: DB.getLocations() },
+    { label: '安全库存数量', name: 'safetyStock', type: 'number', step: '1', min: '0', placeholder: '低于此值将预警，可留空' }
+  ], data => {
+    if (!data.name) return '请填写商品名称';
+    const list = DB.getProducts();
+    let safetyStock = null;
+    if (data.safetyStock !== '' && data.safetyStock != null) {
+      const ss = Number(data.safetyStock);
+      if (!Number.isInteger(ss) || ss < 0) return '安全库存必须是非负整数';
+      safetyStock = ss;
+    }
+    // 系统自动分配编号，永远不重复
+    const p = {
+      id: DB.genProductId(),
+      name: data.name,
+      spec: data.spec,
+      unit: data.unit,
+      location: data.location,
+      safetyStock: safetyStock,
+      createTime: new Date().toISOString()
+    };
+    // 双保险：genProductId 已经算过 max，但再校验一次（防御性）
+    if (list.some(x => x.id === p.id)) {
+      // 罕见冲突（比如有人在别处手动改了 localStorage），再推一个
+      p.id = DB.genProductId();
+    }
+    list.push(p);
+    DB.saveProducts(list);
+    DB.addLog('新增商品', `${p.id} ${p.name}${p.spec?' ('+p.spec+')':''} 单位:${p.unit||'—'}${p.location?' 📍'+p.location:''}`);
+    toast('商品已添加');
+    refreshCurrent();
+    return true;
+  });
+}
+
+function editProduct(p) {
+  if (!hasRole('admin')) return toast('只有管理员可以编辑商品', 'err');
+  openFormModal('编辑商品', [
+    { label: '商品名称', name: 'name', value: p.name, required: true },
+    { label: '规格型号', name: 'spec', value: p.spec || '' },
+    { label: '单位', name: 'unit', value: p.unit || '' },
+    { label: '储存地点', name: 'location', value: p.location || '', type: 'datalist', options: DB.getLocations() },
+    { label: '安全库存数量', name: 'safetyStock', value: p.safetyStock ?? '', type: 'number', step: '1', min: '0', placeholder: '可留空' }
+  ], data => {
+    if (!data.name) return '请填写商品名称';
+    let safetyStock = null;
+    if (data.safetyStock !== '' && data.safetyStock != null) {
+      const ss = Number(data.safetyStock);
+      if (!Number.isInteger(ss) || ss < 0) return '安全库存必须是非负整数';
+      safetyStock = ss;
+    }
+    const list = DB.getProducts();
+    const idx = list.findIndex(x => x.id === p.id);
+    if (idx === -1) return '商品不存在';
+    list[idx] = { ...list[idx],
+      id: p.id,
+      name: data.name,
+      spec: data.spec,
+      unit: data.unit,
+      location: data.location,
+      safetyStock: safetyStock
+    };
+    DB.saveProducts(list);
+    DB.addLog('编辑商品', `${p.id} ${data.name}${data.spec?' ('+data.spec+')':''}`);
+    toast('已更新');
+    refreshCurrent();
+    return true;
+  });
+}
+
+async function deleteProduct(p) {
+  if (!hasRole('admin')) return toast('只有管理员可以删除商品', 'err');
+  if (DB.getInbound().some(x => x.productId === p.id) || DB.getOutbound().some(x => x.productId === p.id)) {
+    return toast('该商品有出入库记录，不能删除', 'err');
+  }
+  const ok = await confirmDialog(`确定删除商品 "${p.name}" 吗？此操作不可撤销。`);
+  if (!ok) return;
+  DB.saveProducts(DB.getProducts().filter(x => x.id !== p.id));
+  DB.addLog('删除商品', `${p.id} ${p.name}`);
+  toast('已删除');
+  refreshCurrent();
+}
+
+/* ---------- 入库登记 ---------- */
+pages.inbound = {
+  title: '入库登记',
+  render() {
+    const c = $('#content');
+    c.innerHTML = '';
+    c.appendChild(h('div', { class: 'page-header' }, [
+      h('div', {}, [ h('div', { class: 'page-title' }, this.title) ])
+    ]));
+
+    let list = DB.getInbound().slice().reverse();
+    let filter = 'all'; // all | normal | reverse
+
+    const render = () => {
+      const wrap = document.getElementById('ibWrap');
+      wrap.innerHTML = '';
+      let data = list;
+      if (filter === 'normal') data = data.filter(x => !x.isReverse);
+      if (filter === 'reverse') data = data.filter(x => x.isReverse);
+      if (data.length === 0) {
+        wrap.appendChild(h('div', { class: 'empty' }, filter === 'all' ? '暂无入库记录' : '当前筛选下暂无记录'));
+        return;
+      }
+      const thead = h('thead', {}, h('tr', {}, ['单号', '日期', '商品', '数量', '单价', '经办人', '储存地点', '备注', '状态', '操作'].map(hh => h('th', {}, hh))));
+      const tbody = h('tbody', {}, data.map(x => {
+        const isRev = !!x.isReverse;
+        const isRevoked = !!x.reverseOf;
+        const rowCls = isRev ? '' : (isRevoked ? 'low-stock' : '');
+        return h('tr', { class: rowCls, style: isRev ? 'background:#fef2f2' : '' }, [
+          h('td', {}, isRev ? h('span', { style: 'color:#dc2626;font-weight:bold' }, '🔴 ' + x.id) : x.id),
+          h('td', {}, x.date),
+          h('td', {}, x.productId + '  ' + x.productName),
+          h('td', {}, h('span', { style: isRev ? 'color:#dc2626;font-weight:bold' : '' },
+            (x.qty > 0 ? '+' : '') + x.qty + (x.unit ? ' ' + x.unit : ''))),
+          h('td', {}, x.price || '-'),
+          h('td', {}, x.operator || '-'),
+          h('td', {}, x.location || '-'),
+          h('td', {}, x.remark || '-'),
+          h('td', {}, isRev
+            ? h('span', { class: 'tag-warn' }, '🔴 红冲')
+            : isRevoked
+              ? h('span', { class: 'tag-warn' }, '⚠️ 已红冲 → ' + x.reverseOf)
+              : h('span', { class: 'tag-safe' }, '✓ 正常')),
+          h('td', {}, isRev || isRevoked
+            ? h('span', { style: 'color:#9ca3af;font-size:12px' }, '—')
+            : h('button', { class: 'btn-link', style: 'color:#dc2626', onclick: () => reverseInbound(x) }, '🔴 红冲'))
+        ]);
+      }));
+      wrap.appendChild(h('table', {}, [thead, tbody]));
+    };
+
+    c.appendChild(h('div', { class: 'toolbar' }, [
+      h('button', { class: 'btn-primary', onclick: () => addInbound() }, '+ 新增入库单'),
+      h('select', { onchange: e => { filter = e.target.value; render(); } }, [
+        h('option', { value: 'all' }, '全部记录'),
+        h('option', { value: 'normal' }, '仅正常记录'),
+        h('option', { value: 'reverse' }, '仅红冲记录')
+      ]),
+      h('span', { style: 'color:#6b7280;font-size:13px;margin-left:auto' },
+        `入库合计 ${DB.getInbound().reduce((s,x)=>s+Number(x.qty||0),0)}  条记录 ${DB.getInbound().length}`)
+    ]));
+    c.appendChild(h('div', { id: 'ibWrap' }));
+    render();
+  }
+};
+
+/* 入库红冲 */
+async function reverseInbound(x) {
+  const confirm = await confirmDialog(
+    `对入库单 ${x.id} 进行红冲（原数量 ${x.qty}${x.unit?' '+x.unit:''}）。\n\n红冲将生成一条相反记录，抵消原入库数量。此操作不可撤销。`);
+  if (!confirm) return;
+  openFormModal('红冲入库单 — ' + x.id, [
+    { label: '红冲原因（备注）', name: 'remark', type: 'textarea', required: true, placeholder: '请填写红冲原因，例如：录入错误，实际未到库' }
+  ], data => {
+    if (!data.remark) return '请填写红冲原因';
+    const now = new Date();
+    const redDate = now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
+    const red = {
+      id: DB.genInboundId(),
+      date: redDate,
+      productId: x.productId,
+      productName: x.productName,
+      qty: -Number(x.qty),
+      unit: x.unit,
+      price: x.price,
+      operator: x.operator,
+      location: x.location,
+      remark: `🔴 红冲 ${x.id}：${data.remark}`,
+      isReverse: true,
+      reverseOf: x.id
+    };
+    // 原记录也打上"已红冲"标记
+    const list = DB.getInbound();
+    const idx = list.findIndex(r => r.id === x.id);
+    if (idx !== -1) list[idx].reverseOf = red.id;
+    list.push(red);
+    DB.saveInbound(list);
+    DB.addLog('红冲入库', `红冲 ${x.id} ${x.productName} ${red.qty}${x.unit?' '+x.unit:''} 原因:${data.remark}`);
+    toast(`红冲成功，${x.productName} 库存 ${x.qty > 0 ? '-' : '+'}${Math.abs(x.qty)}`);
+    refreshCurrent();
+    return true;
+  });
+}
+
+function addInbound() {
+  const prods = DB.getProducts();
+  if (prods.length === 0) {
+    return toast('请先在"商品管理"中添加商品', 'warn');
+  }
+  const opts = prods.map(p => ({
+    value: p.id,
+    label: `${p.id}  ${p.name}${p.spec ? ' ('+p.spec+')' : ''}${p.unit ? '  [单位:'+p.unit+']' : ''}${p.location ? '  📍'+p.location : ''}`,
+    unit: p.unit || '',
+    _p: p
+  }));
+  openFormModal('新增入库单', [
+    { label: '入库日期', name: 'date', type: 'date', value: today(), required: true },
+    { label: '商品', name: 'productId', type: 'combo', required: true, options: opts,
+      onChange: (pid, opt) => {
+        const qtyInput = document.querySelector('input[name="qty"]');
+        if (qtyInput) {
+          const unit = opt && opt.unit ? opt.unit : '';
+          qtyInput.placeholder = unit ? `请输入数量（单位：${unit}）` : '请输入数量';
+        }
+        // 自动带出储存地点
+        const locInput = document.querySelector('input[name="location"]');
+        if (locInput && opt && opt._p && opt._p.location) {
+          locInput.value = opt._p.location;
+        }
+      }
+    },
+    { label: '数量', name: 'qty', type: 'number', step: '1', min: '1', required: true },
+    { label: '单价', name: 'price', type: 'number', step: '0.01', placeholder: '可留空' },
+    { label: '经办人', name: 'operator', type: 'text', placeholder: '可留空' },
+    { label: '储存地点', name: 'location', type: 'datalist', options: DB.getLocations() },
+    { label: '备注', name: 'remark', type: 'textarea' }
+  ], data => {
+    if (!data.date) return '请选择入库日期';
+    if (!data.productId) return '请选择商品（可在商品栏输入关键词搜索）';
+    const qty = Number(data.qty);
+    if (!Number.isInteger(qty) || qty <= 0) return '数量必须是正整数（最小 1）';
+    const p = prods.find(x => x.id === data.productId);
+    const rec = {
+      id: DB.genInboundId(),
+      date: data.date,
+      productId: p.id,
+      productName: p.name + (p.spec ? ' (' + p.spec + ')' : ''),
+      qty: qty,
+      unit: p.unit,   // 自动带出商品表的单位
+      price: data.price ? Number(data.price) : null,
+      operator: data.operator,
+      location: data.location || p.location,
+      remark: data.remark
+    };
+    const list = DB.getInbound();
+    list.push(rec);
+    DB.saveInbound(list);
+    DB.addLog('入库', `${rec.id} ${p.name}${p.spec?' ('+p.spec+')':''} +${qty}${p.unit?' '+p.unit:''}${data.operator?' 经办人:'+data.operator:''}${rec.location?' 📍'+rec.location:''}`);
+    toast(`入库成功，${p.name} ${qty}${p.unit?' '+p.unit:''} 库存 +${qty}`);
+    refreshCurrent();
+    return true;
+  });
+}
+
+/* ---------- 领用登记 ---------- */
+pages.outbound = {
+  title: '领用登记',
+  render() {
+    const c = $('#content');
+    c.innerHTML = '';
+    c.appendChild(h('div', { class: 'page-header' }, [
+      h('div', {}, [ h('div', { class: 'page-title' }, this.title) ])
+    ]));
+
+    let list = DB.getOutbound().slice().reverse();
+    let filter = 'all';
+
+    const render = () => {
+      const wrap = document.getElementById('obWrap');
+      wrap.innerHTML = '';
+      let data = list;
+      if (filter === 'normal') data = data.filter(x => !x.isReverse);
+      if (filter === 'reverse') data = data.filter(x => x.isReverse);
+      if (data.length === 0) {
+        wrap.appendChild(h('div', { class: 'empty' }, filter === 'all' ? '暂无领用记录' : '当前筛选下暂无记录'));
+        return;
+      }
+      const thead = h('thead', {}, h('tr', {}, ['单号', '日期', '商品', '数量', '领用人', '用途', '备注', '状态', '操作'].map(hh => h('th', {}, hh))));
+      const tbody = h('tbody', {}, data.map(x => {
+        const isRev = !!x.isReverse;
+        const isRevoked = !!x.reverseOf;
+        return h('tr', { style: isRev ? 'background:#fef2f2' : (isRevoked ? 'opacity:.8;background:#f9fafb' : '') }, [
+          h('td', {}, isRev ? h('span', { style: 'color:#dc2626;font-weight:bold' }, '🔴 ' + x.id) : x.id),
+          h('td', {}, x.date),
+          h('td', {}, x.productId + '  ' + x.productName),
+          h('td', {}, h('span', { style: isRev ? 'color:#dc2626;font-weight:bold' : '' },
+            (x.qty > 0 ? '+' : '') + x.qty + (x.unit ? ' ' + x.unit : ''))),
+          h('td', {}, x.user || '-'),
+          h('td', {}, x.purpose || '-'),
+          h('td', {}, x.remark || '-'),
+          h('td', {}, isRev
+            ? h('span', { class: 'tag-warn' }, '🔴 红冲')
+            : isRevoked
+              ? h('span', { class: 'tag-warn' }, '⚠️ 已红冲 → ' + x.reverseOf)
+              : h('span', { class: 'tag-safe' }, '✓ 正常')),
+          h('td', {}, isRev || isRevoked
+            ? h('span', { style: 'color:#9ca3af;font-size:12px' }, '—')
+            : h('button', { class: 'btn-link', style: 'color:#dc2626', onclick: () => reverseOutbound(x) }, '🔴 红冲'))
+        ]);
+      }));
+      wrap.appendChild(h('table', {}, [thead, tbody]));
+    };
+
+    c.appendChild(h('div', { class: 'toolbar' }, [
+      h('button', { class: 'btn-primary', onclick: () => addOutbound() }, '+ 新增领用单'),
+      h('select', { onchange: e => { filter = e.target.value; render(); } }, [
+        h('option', { value: 'all' }, '全部记录'),
+        h('option', { value: 'normal' }, '仅正常记录'),
+        h('option', { value: 'reverse' }, '仅红冲记录')
+      ]),
+      h('span', { style: 'color:#6b7280;font-size:13px;margin-left:auto' },
+        `领用合计 ${DB.getOutbound().reduce((s,x)=>s+Number(x.qty||0),0)}  条记录 ${DB.getOutbound().length}`)
+    ]));
+    c.appendChild(h('div', { id: 'obWrap' }));
+    render();
+  }
+};
+
+/* 领用红冲 */
+async function reverseOutbound(x) {
+  const confirm = await confirmDialog(
+    `对领用单 ${x.id} 进行红冲（原数量 ${x.qty}）。\n\n红冲将生成一条相反记录，抵消原领用数量。此操作不可撤销。`);
+  if (!confirm) return;
+  openFormModal('红冲领用单 — ' + x.id, [
+    { label: '红冲原因（备注）', name: 'remark', type: 'textarea', required: true, placeholder: '请填写红冲原因，例如：领错人了，退回仓库' }
+  ], data => {
+    if (!data.remark) return '请填写红冲原因';
+    const now = new Date();
+    const redDate = now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0');
+    const red = {
+      id: DB.genOutboundId(),
+      date: redDate,
+      productId: x.productId,
+      productName: x.productName,
+      qty: -Number(x.qty),
+      unit: x.unit,
+      user: x.user,
+      purpose: x.purpose,
+      location: x.location,
+      remark: `🔴 红冲 ${x.id}：${data.remark}`,
+      isReverse: true,
+      reverseOf: x.id
+    };
+    const list = DB.getOutbound();
+    const idx = list.findIndex(r => r.id === x.id);
+    if (idx !== -1) list[idx].reverseOf = red.id;
+    list.push(red);
+    DB.saveOutbound(list);
+    DB.addLog('红冲领用', `红冲 ${x.id} ${x.productName} +${-red.qty}${x.unit?' '+x.unit:''} 原因:${data.remark}`);
+    toast(`红冲成功，${x.productName} 库存 +${Math.abs(x.qty)}`);
+    refreshCurrent();
+    return true;
+  });
+}
+
+function addOutbound() {
+  const prods = DB.getProducts();
+  if (prods.length === 0) {
+    return toast('请先在"商品管理"中添加商品', 'warn');
+  }
+  const u = currentUser();
+  if (!u) return toast('请先登录', 'err');
+  const opts = prods.map(p => ({
+    value: p.id,
+    label: `${p.id}  ${p.name}${p.spec ? ' ('+p.spec+')' : ''}${p.unit ? '  [单位:'+p.unit+']' : ''}${p.location ? '  📍'+p.location : ''}`,
+    unit: p.unit || '',
+    _p: p
+  }));
+  openFormModal('新增领用单', [
+    { label: '领用日期', name: 'date', type: 'date', value: today(), required: true },
+    { label: '领用人', name: 'user', type: 'text', value: u.realName || u.username, disabled: true },
+    { label: '商品', name: 'productId', type: 'combo', required: true, options: opts,
+      onChange: (pid, opt) => {
+        const qtyInput = document.querySelector('input[name="qty"]');
+        if (qtyInput) {
+          const unit = opt && opt.unit ? opt.unit : '';
+          qtyInput.placeholder = unit ? `请输入数量（单位：${unit}）` : '请输入数量';
+        }
+      }
+    },
+    { label: '数量', name: 'qty', type: 'number', step: '1', min: '1', required: true },
+    { label: '用途', name: 'purpose' },
+    { label: '备注', name: 'remark', type: 'textarea' }
+  ], data => {
+    if (!data.date) return '请选择领用日期';
+    if (!data.productId) return '请选择商品（可在商品栏输入关键词搜索）';
+    const qty = Number(data.qty);
+    if (!Number.isInteger(qty) || qty <= 0) return '数量必须是正整数（最小 1）';
+    const p = prods.find(x => x.id === data.productId);
+    const current = DB.stockOf(p.id);
+    if (current < qty) {
+      return `库存不足！当前库存 ${current}${p.unit||''}，无法领用 ${qty}${p.unit||''}`;
+    }
+    const rec = {
+      id: DB.genOutboundId(),
+      date: data.date,
+      productId: p.id,
+      productName: p.name + (p.spec ? ' (' + p.spec + ')' : ''),
+      qty: qty,
+      unit: p.unit,
+      user: u.realName || u.username,   // 自动取当前登录账号
+      purpose: data.purpose,
+      remark: data.remark
+    };
+    const list = DB.getOutbound();
+    list.push(rec);
+    DB.saveOutbound(list);
+    DB.addLog('领用', `${rec.id} ${p.name}${p.spec?' ('+p.spec+')':''} -${qty}${p.unit?' '+p.unit:''} 领用人:${u.realName||u.username}${data.purpose?' 用途:'+data.purpose:''}`);
+    const newStock = current - qty;
+    let msg = `领用成功，${p.name} ${qty}${p.unit?' '+p.unit:''} 现库存 ${newStock}${p.unit?' '+p.unit:''}`;
+    if (p.safetyStock != null && newStock <= Number(p.safetyStock)) {
+      toast(msg + '（⚠️ 已低于安全库存）', 'warn');
+    } else {
+      toast(msg);
+    }
+    refreshCurrent();
+    return true;
+  });
+}
+
+/* ---------- 库存预警 ---------- */
+pages.warn = {
+  title: '库存预警',
+  render() {
+    const c = $('#content');
+    c.innerHTML = '';
+    c.appendChild(h('div', { class: 'page-header' }, [
+      h('div', {}, [ h('div', { class: 'page-title' }, this.title) ])
+    ]));
+    const list = DB.warnList();
+
+    if (list.length === 0) {
+      c.appendChild(h('div', { class: 'empty' }, '🎉 所有商品库存充足，暂无预警'));
+      return;
+    }
+    const thead = h('thead', {}, h('tr', {}, [
+      '商品编号', '商品名称', '规格', '单位', '当前库存', '安全库存', '缺口'
+    ].map(hh => h('th', {}, hh))));
+    const tbody = h('tbody', {}, list.map(p => h('tr', { class: 'low-stock' }, [
+      h('td', {}, p.id),
+      h('td', {}, p.name),
+      h('td', {}, p.spec || '-'),
+      h('td', {}, p.unit || '-'),
+      h('td', {}, h('span', { style: 'color:#dc2626;font-weight:bold' }, p.currentStock)),
+      h('td', {}, p.safetyStock),
+      h('td', {}, h('span', { style: 'color:#dc2626' }, '还差 ' + (Number(p.safetyStock) - p.currentStock) + (p.unit||'')))
+    ])));
+    c.appendChild(h('div', { class: 'toolbar' }, [
+      h('span', { style: 'color:#dc2626;font-weight:600' }, `共 ${list.length} 种商品低于安全库存`)
+    ]));
+    c.appendChild(h('table', {}, [thead, tbody]));
+  }
+};
+
+/* ---------- 库存查询 ---------- */
+pages.query = {
+  title: '库存查询',
+  render() {
+    const c = $('#content');
+    c.innerHTML = '';
+    c.appendChild(h('div', { class: 'page-header' }, [
+      h('div', {}, [ h('div', { class: 'page-title' }, this.title) ])
+    ]));
+    let list = DB.productStocks();
+    let keyword = '';
+
+    const refresh = () => {
+      list = DB.productStocks();
+      if (keyword) {
+        const k = keyword.toLowerCase();
+        list = list.filter(p => (p.id||'').toLowerCase().includes(k) || (p.name||'').toLowerCase().includes(k) || (p.spec||'').toLowerCase().includes(k));
+      }
+      renderTable();
+    };
+
+    const renderTable = () => {
+      const wrap = document.getElementById('qTableWrap');
+      wrap.innerHTML = '';
+      if (list.length === 0) {
+        wrap.appendChild(h('div', { class: 'empty' }, keyword ? '未找到匹配的商品' : '还没有商品数据'));
+        return;
+      }
+      const thead = h('thead', {}, h('tr', {}, [
+        '商品编号', '商品名称', '规格', '单位', '累计入库', '累计领用', '当前库存', '安全库存', '状态'
+      ].map(hh => h('th', {}, hh))));
+      const tbody = h('tbody', {}, list.map(p => {
+        const inb = DB.getInbound().filter(x => x.productId === p.id).reduce((s,x) => s + Number(x.qty||0), 0);
+        const out = DB.getOutbound().filter(x => x.productId === p.id).reduce((s,x) => s + Number(x.qty||0), 0);
+        const isWarn = p.safetyStock != null && p.safetyStock !== '' && p.currentStock <= Number(p.safetyStock);
+        return h('tr', { class: isWarn ? 'low-stock' : '' }, [
+          h('td', {}, p.id),
+          h('td', {}, p.name),
+          h('td', {}, p.spec || '-'),
+          h('td', {}, p.unit || '-'),
+          h('td', {}, inb + (p.unit ? ' ' + p.unit : '')),
+          h('td', {}, out + (p.unit ? ' ' + p.unit : '')),
+          h('td', {}, h('span', { style: isWarn ? 'color:#dc2626;font-weight:bold' : 'font-weight:bold' }, p.currentStock + (p.unit ? ' ' + p.unit : ''))),
+          h('td', {}, p.safetyStock != null && p.safetyStock !== '' ? p.safetyStock : '-'),
+          h('td', {}, isWarn
+            ? h('span', { class: 'tag-warn' }, '⚠️ 预警')
+            : h('span', { class: 'tag-safe' }, '✓ 正常'))
+        ]);
+      }));
+      wrap.appendChild(h('table', {}, [thead, tbody]));
+    };
+
+    c.appendChild(h('div', { class: 'toolbar' }, [
+      h('input', { type: 'text', placeholder: '按名称/编号/规格搜索', oninput: e => { keyword = e.target.value; refresh(); } }),
+      h('button', { class: 'btn-success', onclick: () => exportCSV() }, '⬇️ 导出 CSV')
+    ]));
+    c.appendChild(h('div', { id: 'qTableWrap' }));
+    refresh();
+  }
+};
+
+/* ---------- 数据导入（Excel / CSV） ---------- */
+pages.import = {
+  title: '数据导入',
+  render() {
+    const c = $('#content');
+    c.innerHTML = '';
+    c.appendChild(h('div', { class: 'page-header' }, [
+      h('div', {}, [ h('div', { class: 'page-title' }, this.title) ])
+    ]));
+
+    let state = {
+      wb: null,              // XLSX workbook
+      sheetNames: [],
+      selectedSheet: '',
+      headers: [],           // 选中 sheet 的表头
+      rows: [],              // 数据行（array of object）
+      colMap: {}             // { systemFieldName: excelHeader }
+    };
+
+    // ------ 区域 1：文件上传 ------
+    const drop = h('div', { style: 'border:2px dashed #c7d2fe;border-radius:8px;padding:36px;text-align:center;color:#6366f1;cursor:pointer;background:#f5f7ff;' }, [
+      h('div', { style: 'font-size:40px' }, '📁'),
+      h('div', { style: 'font-weight:bold;font-size:16px;margin-bottom:6px' }, '点击或拖拽 Excel / CSV 文件到这里'),
+      h('div', { style: 'font-size:13px;color:#6b7280' }, '支持 .xlsx / .xls / .csv — 表头自动识别')
+    ]);
+    const input = h('input', { type: 'file', accept: '.xlsx,.xls,.csv', style: 'display:none' });
+    drop.onclick = () => input.click();
+    input.onchange = e => handleFile(e.target.files[0]);
+
+    // ------ 区域 2：sheet 选择 + 预览（初始隐藏） ------
+    const sheetArea = h('div', { class: 'hidden', id: 'impSheetArea' }, [
+      h('div', { class: 'toolbar' }, [
+        h('span', { style: 'font-weight:bold;margin-right:8px' }, '工作表:'),
+        h('select', { id: 'impSheetSelect', style: 'min-width:180px' })
+      ]),
+      h('div', { id: 'impPreview', style: 'margin-top:10px' })
+    ]);
+
+    // ------ 区域 3：列映射 + 导入操作（初始隐藏） ------
+    const mapArea = h('div', { class: 'hidden', id: 'impMapArea', style: 'margin-top:24px;background:#fff;padding:20px;border-radius:8px;box-shadow:0 1px 3px rgba(0,0,0,.06)' }, [
+      h('div', { class: 'section-title' }, '🗺️ 列映射 —— 系统字段 → Excel 列（自动匹配，可手动调整）'),
+      h('div', { id: 'impMapGrid', style: 'display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px' }),
+      h('div', { style: 'display:flex;gap:10px;align-items:center' }, [
+        h('button', { class: 'btn-primary', style: 'padding:10px 24px', onclick: () => doImport() }, '🚀 开始导入'),
+        h('button', { class: 'btn-ghost', onclick: () => { state = { wb:null,sheetNames:[],selectedSheet:'',headers:[],rows:[],colMap:{} }; pages.import.render(); } }, '取消，重新选文件'),
+        h('span', { style: 'color:#6b7280;font-size:13px' }, '⚠️ 导入后将自动生成对应的期初入库记录')
+      ])
+    ]);
+
+    // ------ 容器 ------
+    c.appendChild(h('div', { style: 'background:#fff;padding:14px;border-radius:8px;margin-bottom:16px;font-size:13px;color:#374151;line-height:1.8;border:1px solid #e5e7eb' }, [
+      '💡 快速参考：Excel 台账中通常有 6 列 —— ',
+      h('span', { style: 'color:#2563eb;font-weight:bold' }, '序号 / 物品名称 / 规格型号 / 单位 / 存放位置 / 期初数量'),
+      '。系统会自动识别这些中文表头，也可以手动下拉选择列。'
+    ]));
+    c.appendChild(h('div', { style: 'background:#fff;border-radius:8px;padding:30px;box-shadow:0 1px 3px rgba(0,0,0,.06)' }, [drop, input]));
+    c.appendChild(sheetArea);
+    c.appendChild(mapArea);
+
+    // ------ 文件处理 ------
+    function handleFile(file) {
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const wb = XLSX.read(data, { type: 'array' });
+          state.wb = wb;
+          state.sheetNames = wb.SheetNames;
+
+          // 填 sheet 下拉
+          const sel = document.getElementById('impSheetSelect');
+          sel.innerHTML = '';
+          wb.SheetNames.forEach((n, i) => {
+            sel.appendChild(h('option', { value: n, selected: i === 0 ? 'selected' : undefined }, n + (i === 0 ? '  (推荐)' : '')));
+          });
+          sel.onchange = () => loadSheet(sel.value);
+
+          sheetArea.classList.remove('hidden');
+          loadSheet(wb.SheetNames[0]);
+        } catch (err) {
+          toast('文件解析失败：' + err.message, 'err');
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function loadSheet(name) {
+      state.selectedSheet = name;
+      const ws = state.wb.Sheets[name];
+      const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+
+      // 表头识别逻辑（同时满足 2+ 个关键词才算表头，防止"物品信息"这类说明文字误触发）
+      // 关键词按"置信度"分：名称类 + 数量/单位类 + 编号类
+      const NAME_KWS = ['物品名称','商品名称','物料名称','名称'];
+      const UNIT_KWS = ['单位','规格型号','规格','数量','期初数量','库存'];
+      const ID_KWS   = ['序号','商品编号','编号'];
+
+      const candidates = rows.slice(0, 10).map((r, i) => ({ i, r: r.map(c => String(c).trim()) }));
+
+      // 给每行打分：命中名称类 + 数量/单位类 + 编号类 → 每个类别 1 分，总分 ≥ 2 才算表头
+      let headerRow = null;
+      let bestScore = 0;
+      for (const c of candidates) {
+        let score = 0;
+        const flat = c.r.join(' ');
+        if (NAME_KWS.some(k => c.r.some(cell => cell === k || cell.includes(k)))) score++;
+        if (UNIT_KWS.some(k => c.r.some(cell => cell === k || cell.includes(k)))) score++;
+        if (ID_KWS.some(k => c.r.some(cell => cell === k || cell.includes(k))))   score++;
+        // 整行都是短词（表头特征，≤6字），不是长篇说明文字 → 加分
+        const shortWords = c.r.filter(cell => cell && cell.length <= 8).length;
+        if (shortWords >= 3) score += 0.5;
+        if (score > bestScore) { bestScore = score; headerRow = c; }
+      }
+      // 兜底：没找到合格表头时，选第一个有 3+ 非空短词的行
+      if (!headerRow) {
+        headerRow = candidates.find(c => c.r.filter(x => x && x.length <= 8).length >= 3) || candidates[0];
+      }
+
+      state.headers = headerRow.r.filter(Boolean);
+      const headerIdx = headerRow.i;
+      state.rows = rows.slice(headerIdx + 1).filter(r => {
+        // 过滤掉：说明文字行（含长句子或含"只需""自动""汇总"等关键词）
+        const line = r.join(' ');
+        if (/只需|自动汇总|自动算|月末填|备注/.test(line)) return false;
+        // 过滤掉全空行
+        if (!r.some(c => c !== '' && c !== null && c !== undefined)) return false;
+        return true;
+      }).map(r => {
+        const o = {};
+        state.headers.forEach((hd, i) => o[hd] = r[i] !== undefined && r[i] !== null ? r[i] : '');
+        return o;
+      });
+
+      renderPreview();
+      renderMapGrid();
+      mapArea.classList.remove('hidden');
+    }
+
+    function renderPreview() {
+      const wrap = document.getElementById('impPreview');
+      const maxRows = 20;
+      const sample = state.rows.slice(0, maxRows);
+      const thead = h('thead', {}, h('tr', {}, state.headers.map(hd => h('th', {}, hd))));
+      const tbody = h('tbody', {}, sample.map(r => h('tr', {}, state.headers.map(hd => h('td', {}, String(r[hd] ?? ''))))));
+      wrap.innerHTML = '';
+      wrap.appendChild(h('div', { style: 'margin-bottom:6px;color:#6b7280;font-size:13px' },
+        `✅ 识别到表头 ${state.headers.length} 列，数据 ${state.rows.length} 行${state.rows.length > maxRows ? '（仅显示前 ' + maxRows + ' 行）' : ''}`));
+      wrap.appendChild(h('table', { style: 'max-height:320px;overflow:auto;display:block' }, [thead, tbody]));
+    }
+
+    // 系统字段 ↔ 常见 Excel 表头关键词映射
+    const FIELD_SPECS = [
+      { key: 'name',         label: '商品名称',   req: true,  keywords: ['物品名称','商品名称','名称'] },
+      { key: 'spec',         label: '规格型号',   req: false, keywords: ['规格型号','规格'] },
+      { key: 'unit',         label: '单位',       req: false, keywords: ['单位'] },
+      { key: 'location',     label: '储存地点',   req: false, keywords: ['存放位置','储存地点','存放地','存放'] },
+      { key: 'initialQty',   label: '期初数量/初始库存', req: false, keywords: ['期初数量','期初库存','初始库存','当前库存','库存'] }
+    ];
+
+    function guessField(spec) {
+      const headers = state.headers;
+      for (const kw of spec.keywords) {
+        const hit = headers.find(col => String(col).includes(kw));
+        if (hit) return hit;
+      }
+      return '';
+    }
+
+    function renderMapGrid() {
+      state.colMap = {};
+      const grid = document.getElementById('impMapGrid');
+      grid.innerHTML = '';
+      FIELD_SPECS.forEach(spec => {
+        const sel = h('select', { style: 'width:100%;padding:7px;border:1px solid #d1d5db;border-radius:6px' });
+        sel.appendChild(h('option', { value: '' }, '— 不导入 —'));
+        state.headers.forEach(hd => sel.appendChild(h('option', { value: hd }, hd)));
+        const guess = guessField(spec);
+        if (guess) sel.value = guess;
+        state.colMap[spec.key] = guess;
+        sel.onchange = () => state.colMap[spec.key] = sel.value;
+
+        grid.appendChild(h('div', { style: 'border:1px solid #e5e7eb;border-radius:6px;padding:10px;background:#f9fafb' }, [
+          h('div', { style: 'font-weight:bold;font-size:13px;margin-bottom:6px' }, spec.label + (spec.req ? ' *' : '')),
+          sel
+        ]));
+      });
+    }
+
+    async function doImport() {
+      // 校验必选字段
+      if (!state.colMap.name) return toast('请先映射"商品名称"列', 'err');
+      const hasQty = !!state.colMap.initialQty;
+
+      const existing = DB.getProducts();
+      const newProds = [];
+      const skipped = [];
+
+      // 批量导入编号策略：先算现有最大编号，再用本地计数器递增
+      // 不能每条都调 DB.genProductId()，因为 newProds 还没 save，算出来全是同一个
+      const maxExisting = existing.reduce((m, p) => {
+        const n = parseInt((p.id || 'P0').replace(/\D/g, ''), 10);
+        return n > m ? n : m;
+      }, 0);
+      let nextIdNum = maxExisting;
+
+      state.rows.forEach(r => {
+        const name = String(r[state.colMap.name] ?? '').trim();
+        if (!name) return;
+        const spec = state.colMap.spec    ? String(r[state.colMap.spec] ?? '').trim() : '';
+        const unit = state.colMap.unit    ? String(r[state.colMap.unit] ?? '').trim() : '';
+        const loc  = state.colMap.location ? String(r[state.colMap.location] ?? '').trim() : '';
+        const qtyRaw = state.colMap.initialQty ? String(r[state.colMap.initialQty] ?? '').trim() : '';
+        let qty = null;
+        if (qtyRaw) {
+          const n = Number(qtyRaw);
+          if (!isNaN(n) && n > 0) qty = Math.round(n);  // 强制整数
+        }
+
+        // 重名 + 同规格 → 跳过（防重复）
+        const dup = existing.find(p => p.name === name && (spec ? p.spec === spec : true));
+        if (dup) { skipped.push(`${name}${spec?' ('+spec+')':''}`); return; }
+        if (newProds.find(p => p.name === name && (spec ? p.spec === spec : true))) return;
+
+        // 用本地计数器分配编号（每条 +1，不重复）
+        nextIdNum++;
+        const id = 'P' + String(nextIdNum).padStart(4, '0');
+        newProds.push({ id, name, spec: spec || null, unit: unit || null, location: loc || null, safetyStock: null, createTime: new Date().toISOString(), _initialQty: qty });
+      });
+
+      if (newProds.length === 0) return toast('没有可导入的新商品（可能全部已存在）', 'warn');
+
+      // 储存地点合并
+      const newLocs = [...new Set(newProds.map(p => p.location).filter(Boolean))];
+      if (newLocs.length) {
+        const existingLocs = DB.getLocations();
+        const merged = [...new Set([...existingLocs, ...newLocs])];
+        DB.saveLocations(merged);
+      }
+
+      // 写商品（剔除仅用于计算的临时字段 _initialQty，避免污染存储数据）
+      DB.saveProducts([...existing, ...newProds.map(({ _initialQty, ...p }) => p)]);
+
+      // 写期初入库
+      if (hasQty) {
+        const todayStr = today();
+        const inb = DB.getInbound();
+        // 只统计期初入库（INI 前缀）的序号，避免把普通入库单号 IN+日期 的数字算进去
+        const maxId = inb.reduce((m, x) => {
+          if (!String(x.id || '').startsWith('INI')) return m;
+          const n = parseInt(String(x.id).slice(3), 10);
+          return isNaN(n) ? m : (n > m ? n : m);
+        }, 0);
+        const initialInb = newProds.filter(p => p._initialQty != null && !isNaN(p._initialQty)).map((p, i) => ({
+          id: 'INI' + String(maxId + i + 1).padStart(6, '0'),
+          date: todayStr,
+          productId: p.id,
+          productName: p.name + (p.spec ? ' (' + p.spec + ')' : ''),
+          qty: p._initialQty,
+          price: null,
+          operator: 'Excel导入',
+          location: p.location,
+          remark: '📦 Excel 导入期初库存'
+        }));
+        if (initialInb.length) {
+          DB.saveInbound([...inb, ...initialInb]);
+        }
+      }
+
+      const msg = `✅ 导入完成：新增 ${newProds.length} 个商品${hasQty ? ' + ' + newProds.filter(p => p._initialQty != null).length + ' 条期初入库' : ''}`;
+      DB.addLog('Excel导入', `${msg}${skipped.length ? '（跳过 '+skipped.length+' 条重名）' : ''}`);
+      if (skipped.length) toast(msg + `（${skipped.length} 条重名已跳过）`, 'warn');
+      else toast(msg);
+      navigate('products');
+      updateNavBadge();
+    }
+  }
+};
+
+/* ---------- 用户账号管理（admin 专属） ---------- */
+pages.users = {
+  title: '用户账号管理',
+  render() {
+    const c = $('#content');
+    c.innerHTML = '';
+    const isAdmin = hasRole('admin');
+    if (!isAdmin) {
+      c.appendChild(h('div', { class: 'page-header' }, [ h('div', {}, [ h('div', { class: 'page-title' }, this.title) ]) ]));
+      c.appendChild(h('div', { class: 'no-perm' }, [
+        h('div', { style: 'font-size:64px' }, '🚫'),
+        h('div', { style: 'font-size:20px;font-weight:600;color:#1f2937;margin-top:12px' }, '无访问权限'),
+        h('div', { style: 'color:#9ca3af;margin-top:6px' }, '只有管理员可以管理用户账号')
+      ]));
+      return;
+    }
+    c.appendChild(h('div', { class: 'page-header' }, [ h('div', {}, [ h('div', { class: 'page-title' }, this.title) ]) ]));
+
+    let list = getUsers();
+    let keyword = '';
+
+    const refresh = () => {
+      list = getUsers();
+      if (keyword) list = list.filter(u =>
+        u.username.includes(keyword) || (u.realName || '').includes(keyword) || ROLE_LABEL[u.role].includes(keyword)
+      );
+      renderTable();
+    };
+
+    const renderTable = () => {
+      const wrap = document.getElementById('usersWrap');
+      wrap.innerHTML = '';
+      if (list.length === 0) {
+        wrap.appendChild(h('div', { class: 'empty' }, keyword ? '未找到' : '还没有任何账号，点击右上角按钮创建第一个'));
+        return;
+      }
+      const thead = h('thead', {}, h('tr', {}, [
+        h('th', {}, '序号'), h('th', {}, '用户名'), h('th', {}, '姓名'),
+        h('th', {}, '角色'), h('th', {}, '创建时间'), h('th', {}, '操作')
+      ]));
+      const tbody = h('tbody', {}, list.map((u, i) => {
+        const roleColor = { admin:'#7c3aed', inbound:'#059669', outbound:'#dc2626' }[u.role] || '#6b7280';
+        const self = u.username === currentUser()?.username;
+        return h('tr', {}, [
+          h('td', {}, i + 1),
+          h('td', { style: 'font-weight:600' }, u.username + (self ? ' （我）' : '')),
+          h('td', {}, u.realName || '—'),
+          h('td', {}, h('span', { style: `color:${roleColor};font-weight:500` },
+            (u.role==='admin'?'👑 ':u.role==='inbound'?'📥 ':'📤 ') + ROLE_LABEL[u.role])),
+          h('td', {}, u.createTime ? u.createTime.slice(0,10) : '—'),
+          h('td', {}, [
+            h('button', { class: 'btn-link', onclick: () => editUser(u) }, '编辑'),
+            h('button', { class: 'btn-link', style: 'color:#dc2626', onclick: () => delUser(u) }, '删除'),
+            self ? h('span', { style: 'color:#d1d5db' }, ' — 本人不可删') : null
+          ])
+        ]);
+      }));
+      wrap.appendChild(h('table', {}, [thead, tbody]));
+    };
+
+    const addUser = () => {
+      openFormModal('创建新账号', [
+        { label: '用户名', name: 'username', required: true, placeholder: '如 zhangsan' },
+        { label: '姓名/真实姓名', name: 'realName', placeholder: '如 张三' },
+        { label: '角色', name: 'role', type: 'select', required: true,
+          options: [ { value:'admin',    label:'👑 管理员（所有权限）' },
+                     { value:'inbound',  label:'📥 入库员（只能入库登记+查看）' },
+                     { value:'outbound', label:'📤 领用员（只能领用登记+查看）' } ] },
+        { label: '初始密码（至少 6 位）', name: 'password', type: 'password', required: true },
+        { label: '确认密码', name: 'password2', type: 'password', required: true }
+      ], data => {
+        if (!data.username || !data.username.trim()) return '请填写用户名';
+        if (!data.password || data.password.length < 6) return '密码至少 6 位';
+        if (data.password !== data.password2) return '两次密码不一致';
+        const list = getUsers();
+        if (list.some(x => x.username === data.username.trim())) return '用户名已存在';
+        list.push({
+          username: data.username.trim(),
+          password: data.password,
+          role: data.role,
+          realName: (data.realName || '').trim(),
+          createTime: new Date().toISOString()
+        });
+        saveUsers(list);
+        DB.addLog('创建账号', `新增用户 ${data.username.trim()}（${ROLE_LABEL[data.role]} 姓名:${(data.realName||'').trim()||'—'}）`);
+        toast('✅ 账号创建成功');
+        refreshCurrent();
+        return true;
+      });
+    };
+
+    const editUser = (u) => {
+      openFormModal('编辑账号 — ' + u.username, [
+        { label: '姓名/真实姓名', name: 'realName', placeholder: u.realName || '' },
+        { label: '角色', name: 'role', type: 'select', required: true,
+          options: [ { value:'admin',    label:'👑 管理员' },
+                     { value:'inbound',  label:'📥 入库员' },
+                     { value:'outbound', label:'📤 领用员' } ] },
+        { label: '重置密码（留空不重置）', name: 'password', type: 'password', placeholder: '留空 = 不修改' },
+        { label: '确认新密码', name: 'password2', type: 'password' }
+      ], data => {
+        if (data.password && data.password.length < 6) return '密码至少 6 位';
+        if (data.password && data.password !== data.password2) return '两次密码不一致';
+        const list = getUsers();
+        const target = list.find(x => x.username === u.username);
+        if (!target) return '账号不存在';
+        target.role = data.role;
+        target.realName = (data.realName || '').trim();
+        if (data.password) target.password = data.password;
+        saveUsers(list);
+        DB.addLog('编辑账号', `更新用户 ${u.username}（新角色:${ROLE_LABEL[data.role]}${data.password?' 重置了密码':''}）`);
+        // 如果改了自己的角色，session 也更新一下
+        const me = currentUser();
+        if (me && me.username === u.username) {
+          sessionStorage.setItem('inv_user', JSON.stringify({
+            username: target.username, role: target.role, realName: target.realName
+          }));
+          renderTopNav();
+        }
+        toast('✅ 账号已更新');
+        refreshCurrent();
+        return true;
+      }, {
+        // 预填当前值
+        prefill: { realName: u.realName || '', role: u.role }
+      });
+    };
+
+    const delUser = async (u) => {
+      const me = currentUser();
+      if (me && me.username === u.username) { toast('不能删除当前登录的自己', 'err'); return; }
+      const ok = await confirmDialog(`确定删除账号 "${u.username}"（${ROLE_LABEL[u.role]}）吗？\n\n此操作不可撤销。`);
+      if (!ok) return;
+      const list = getUsers().filter(x => x.username !== u.username);
+      saveUsers(list);
+      DB.addLog('删除账号', `删除用户 ${u.username}（${ROLE_LABEL[u.role]}）`);
+      toast('已删除');
+      refreshCurrent();
+    };
+
+    c.appendChild(h('div', { class: 'toolbar' }, [
+      h('input', { type: 'text', placeholder: '搜索用户名/姓名/角色', oninput: e => { keyword = e.target.value; refresh(); } }),
+      h('button', { class: 'btn-primary', onclick: addUser }, '+ 创建新账号'),
+      h('span', { style: 'color:#6b7280;font-size:13px;margin-left:16px' }, `共 ${getUsers().length} 个账号`)
+    ]));
+    c.appendChild(h('div', { id: 'usersWrap' }));
+    refresh();
+  }
+};
+
+/* ---------- 操作日志（admin 专属） ---------- */
+pages.logs = {
+  title: '操作日志',
+  render() {
+    const c = $('#content');
+    c.innerHTML = '';
+    const u = currentUser();
+    if (!hasRole('admin')) {
+      c.appendChild(h('div', { class: 'page-header' }, [ h('div', {}, [ h('div', { class: 'page-title' }, this.title) ]) ]));
+      c.appendChild(h('div', { class: 'no-perm' }, [
+        h('div', { style: 'font-size:64px' }, '🚫'),
+        h('div', { style: 'font-size:20px;font-weight:600;color:#1f2937;margin-top:12px' }, '无访问权限'),
+        h('div', { style: 'color:#9ca3af;margin-top:6px' }, '只有管理员可以查看操作日志')
+      ]));
+      return;
+    }
+    c.appendChild(h('div', { class: 'page-header' }, [ h('div', {}, [ h('div', { class: 'page-title' }, this.title) ]) ]));
+
+    let keyword = '';
+    let actFilter = 'all';  // all / 登录 / 商品 / 入库 / 领用 / 红冲 / 账号 / Excel导入
+
+    const refresh = () => {
+      let list = DB.getLogs();
+      if (keyword) {
+        list = list.filter(l =>
+          l.action.includes(keyword) || l.detail.includes(keyword) || l.username.includes(keyword)
+        );
+      }
+      if (actFilter !== 'all') {
+        list = list.filter(l => l.action.includes(actFilter));
+      }
+      renderTable(list);
+    };
+
+    const renderTable = (list) => {
+      const wrap = document.getElementById('logsWrap');
+      wrap.innerHTML = '';
+      if (list.length === 0) {
+        wrap.appendChild(h('div', { class: 'empty' }, keyword || actFilter !== 'all' ? '未找到匹配的日志' : '暂无任何操作日志'));
+        return;
+      }
+      // 动作类型颜色
+      const actColor = {
+        '登录': '#059669', '退出': '#6b7280', '修改密码': '#7c3aed',
+        '新增商品': '#059669', '编辑商品': '#0d9488', '删除商品': '#dc2626',
+        '入库': '#0891b2', '领用': '#dc2626',
+        '红冲入库': '#f59e0b', '红冲领用': '#f59e0b',
+        '创建账号': '#7c3aed', '编辑账号': '#7c3aed', '删除账号': '#dc2626',
+        'Excel导入': '#2563eb'
+      };
+      const thead = h('thead', {}, h('tr', {}, [
+        h('th', {}, '时间'), h('th', {}, '操作人'), h('th', {}, '角色'), h('th', {}, '动作'), h('th', {}, '详情')
+      ]));
+      const tbody = h('tbody', {}, list.map((l, i) => h('tr', {}, [
+        h('td', { style: 'white-space:nowrap;font-variant-numeric:tabular-nums;color:#6b7280;font-size:13px' },
+          l.time.slice(0, 16).replace('T', ' ')),
+        h('td', { style: 'font-weight:600' }, l.username),
+        h('td', {}, l.role ? h('span', { style: 'font-size:12px;color:#9ca3af' }, ROLE_LABEL[l.role] || l.role) : '—'),
+        h('td', {}, h('span', { style: `color:${actColor[l.action] || '#374151'};font-weight:500` }, l.action)),
+        h('td', { style: 'color:#374151' }, l.detail)
+      ])));
+      wrap.appendChild(h('table', {}, [thead, tbody]));
+    };
+
+    const clearAll = async () => {
+      const ok = await confirmDialog('确定清空所有操作日志吗？\n\n此操作不可撤销。');
+      if (!ok) return;
+      DB.clearLogs();
+      toast('已清空');
+      refreshCurrent();
+    };
+
+    c.appendChild(h('div', { class: 'toolbar', style: 'flex-wrap:wrap;gap:8px' }, [
+      h('input', { type: 'text', placeholder: '搜索内容（动作/详情/操作人）', oninput: e => { keyword = e.target.value; refresh(); }, style: 'min-width:220px' }),
+      h('select', { onchange: e => { actFilter = e.target.value; refresh(); } }, [
+        h('option', { value: 'all' }, '全部动作'),
+        h('option', { value: '登录' }, '🔑 登录/退出'),
+        h('option', { value: '商品' }, '📋 商品（增/改/删）'),
+        h('option', { value: '入库' }, '📥 入库'),
+        h('option', { value: '领用' }, '📤 领用'),
+        h('option', { value: '红冲' }, '🔴 红冲'),
+        h('option', { value: '账号' }, '👤 账号管理'),
+        h('option', { value: 'Excel导入' }, '📤 Excel导入')
+      ]),
+      h('button', { class: 'btn-ghost', onclick: clearAll, style: 'background:#fef2f2;color:#dc2626;border:1px solid #fecaca' }, '🗑️ 清空日志'),
+      h('span', { style: 'color:#6b7280;font-size:13px;margin-left:auto' },
+        `共 ${DB.getLogs().length} 条（最多保留 ${DB.LOG_MAX} 条）`)
+    ]));
+    c.appendChild(h('div', { id: 'logsWrap' }));
+    refresh();
+  }
+};
+
+/* =========================================================
+   全局控制
+   ========================================================= */
+let currentPage = 'dashboard';
+// 注：navigate 定义在文件后段（含权限守卫的完整版），此处不再重复声明
+function refreshCurrent() { navigate(currentPage); }
+
+/* =========================================================
+   多用户登录系统 + 权限管控
+   ========================================================= */
+const ROLES = {
+  ADMIN:    'admin',       // 管理员：所有权限
+  INBOUND:  'inbound',     // 入库员：只能入库登记 + 查看
+  OUTBOUND: 'outbound'     // 领用员：只能领用登记 + 查看
+};
+const ROLE_LABEL = {
+  admin:    '管理员',
+  inbound:  '入库员',
+  outbound: '领用员'
+};
+
+// 启动时初始化用户表（首次运行写入 admin）
+(function initUsers() {
+  const list = localStorage.getItem('inv_users');
+  if (!list) {
+    // 兼容老版：如果有 inv_admin_pass，迁移过来
+    const oldPass = localStorage.getItem('inv_admin_pass') || 'admin123';
+    localStorage.setItem('inv_users', JSON.stringify([{
+      username: 'admin', password: oldPass, role: 'admin', realName: '系统管理员', createTime: new Date().toISOString()
+    }]));
+    localStorage.removeItem('inv_admin_pass');
+  }
+})();
+
+function getUsers() { return JSON.parse(localStorage.getItem('inv_users') || '[]'); }
+function saveUsers(list) { localStorage.setItem('inv_users', JSON.stringify(list)); }
+
+function currentUser() {
+  try { return JSON.parse(sessionStorage.getItem('inv_user') || 'null'); }
+  catch (e) { return null; }
+}
+function hasRole(...roles) {
+  const u = currentUser();
+  return u && roles.includes(u.role);
+}
+// 页面守卫：无权限时显示提示 + 隐藏主体
+function guardPage(u, allowedRoles) {
+  if (!hasRole(...allowedRoles)) {
+    const c = $('#content');
+    c.innerHTML = '';
+    c.appendChild(h('div', { class: 'no-perm' }, [
+      h('div', { style: 'font-size:64px' }, '🚫'),
+      h('div', { style: 'font-size:20px;font-weight:600;color:#1f2937;margin-top:12px' }, '无访问权限'),
+      h('div', { style: 'color:#9ca3af;margin-top:6px' }, `当前账号角色「${ROLE_LABEL[u.role]}」无权访问此页面`),
+      h('div', { style: 'color:#9ca3af;font-size:13px;margin-top:4px' }, '请联系管理员分配权限')
+    ]));
+    return false;
+  }
+  return true;
+}
+
+// tab 可见性：根据角色过滤
+function getVisibleTabs() {
+  const u = currentUser();
+  if (!u) return ['dashboard'];
+  const all = [
+    { page: 'dashboard', roles: ['admin','inbound','outbound'] },
+    { page: 'products',  roles: ['admin','inbound','outbound'] },   // 所有人可查看，但增删改仅 admin
+    { page: 'inbound',    roles: ['admin','inbound'] },
+    { page: 'outbound',  roles: ['admin','outbound'] },
+    { page: 'warn',       roles: ['admin','inbound','outbound'] },
+    { page: 'query',     roles: ['admin','inbound','outbound'] },
+    { page: 'import',     roles: ['admin'] },
+    { page: 'users',      roles: ['admin'] },
+    { page: 'logs',       roles: ['admin'] }
+  ];
+  return all.filter(t => t.roles.includes(u.role)).map(t => t.page);
+}
+
+function showLogin() {
+  if ($('#loginMask')) return;
+  const mask = h('div', { id: 'loginMask', class: 'login-mask' });
+  const card = h('div', { class: 'login-card' }, [
+    h('div', { class: 'login-logo' }, '📦'),
+    h('div', { class: 'login-title' }, '库存管理系统'),
+    h('div', { class: 'login-sub' }, '请登录以继续使用'),
+    h('div', { class: 'login-field' }, [
+      h('label', {}, '用户名'),
+      h('input', { id: 'loginUser', type: 'text', placeholder: '默认 admin', autocomplete: 'username' })
+    ]),
+    h('div', { class: 'login-field' }, [
+      h('label', {}, '密码'),
+      h('input', { id: 'loginPass', type: 'password', placeholder: '默认 admin123', autocomplete: 'current-password' })
+    ]),
+    h('div', { id: 'loginErr', class: 'login-err', style: 'display:none' }),
+    h('button', { class: 'btn-primary login-btn', onclick: doLogin }, '登  录'),
+    h('div', { class: 'login-hint' }, '首次使用默认账号 admin / admin123')
+  ]);
+  mask.appendChild(card);
+  document.body.appendChild(mask);
+  setTimeout(() => $('#loginUser').focus(), 50);
+  ['loginUser', 'loginPass'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
+  });
+}
+
+function doLogin() {
+  const u = $('#loginUser').value.trim();
+  const p = $('#loginPass').value;
+  const user = getUsers().find(x => x.username === u && x.password === p);
+  if (user) {
+    sessionStorage.setItem('inv_logged_in', '1');
+    sessionStorage.setItem('inv_user', JSON.stringify({ username: user.username, role: user.role, realName: user.realName || user.username }));
+    const mask = $('#loginMask'); if (mask) mask.remove();
+    DB.addLog('登录', `${user.username}（${ROLE_LABEL[user.role]}）登录成功`);
+    toast(`欢迎回来，${ROLE_LABEL[user.role]} ${user.realName || user.username}`, 'ok');
+    // 重建导航（应用权限过滤）
+    renderTopNav();
+    navigate('dashboard');
+  } else {
+    const err = $('#loginErr');
+    err.textContent = '用户名或密码错误';
+    err.style.display = 'block';
+  }
+}
+
+function logout() {
+  if (!confirm('确定退出登录？')) return;
+  const u = currentUser();
+  DB.addLog('退出', `${u?.username || '(未知)'} 退出登录`);
+  sessionStorage.clear();
+  document.querySelectorAll('.topnav a').forEach(a => a.classList.remove('active'));
+  showLogin();
+}
+
+function changePassword() {
+  const u = currentUser();
+  if (!u) return;
+  openFormModal('修改密码', [
+    { label: '旧密码', name: 'oldPass', type: 'password', required: true },
+    { label: '新密码（至少 6 位）', name: 'newPass', type: 'password', required: true },
+    { label: '确认新密码', name: 'newPass2', type: 'password', required: true }
+  ], data => {
+    const list = getUsers();
+    const target = list.find(x => x.username === u.username);
+    if (!target) return '账号不存在';
+    if (data.oldPass !== target.password) return '旧密码不对';
+    if (!data.newPass || data.newPass.length < 6) return '新密码至少 6 位';
+    if (data.newPass !== data.newPass2) return '两次输入的新密码不一致';
+    target.password = data.newPass;
+    saveUsers(list);
+    DB.addLog('修改密码', `${u.username} 修改了自己的登录密码`);
+    toast('✅ 密码已修改', 'ok');
+  });
+}
+
+// 重建顶部导航 + 账户区（根据角色过滤可见 tab）
+function renderTopNav() {
+  const u = currentUser();
+  const nav = $('#topNav');
+  const hr = $('#headerRight');
+  if (!nav) return;
+  nav.innerHTML = '';
+  if (hr) {
+    hr.innerHTML = '';
+    if (u) {
+      // 账户区：角色标签 + 改密码 + 退出
+      const roleColor = { admin:'#7c3aed', inbound:'#059669', outbound:'#dc2626' }[u.role] || '#6b7280';
+      hr.appendChild(h('span', { class: 'user-badge', style: `color:${roleColor}` },
+        (u.role==='admin'?'👑':u.role==='inbound'?'📥':'📤') + ' ' + ROLE_LABEL[u.role] + ' · ' + (u.realName || u.username)));
+      hr.appendChild(h('button', { class: 'btn-ghost', style: 'padding:6px 12px;font-size:13px', onclick: changePassword }, '🔑 改密码'));
+      hr.appendChild(h('button', { class: 'btn-ghost', style: 'padding:6px 12px;font-size:13px;background:#fef2f2;color:#ef4444;border:1px solid #fecaca', onclick: logout }, '⎋ 退出'));
+    }
+  }
+  const tabs = [
+    { page: 'dashboard', icon: '🏠', label: '首页',     roles: ['admin','inbound','outbound'] },
+    { page: 'products',  icon: '📋', label: '商品',     roles: ['admin','inbound','outbound'] },
+    { page: 'inbound',    icon: '📥', label: '入库',     roles: ['admin','inbound'] },
+    { page: 'outbound',  icon: '📤', label: '领用',     roles: ['admin','outbound'] },
+    { page: 'warn',       icon: '⚠️', label: '预警',     roles: ['admin','inbound','outbound'] },
+    { page: 'query',     icon: '🔍', label: '查询',     roles: ['admin','inbound','outbound'] },
+    { page: 'import',     icon: '📤', label: '导入',     roles: ['admin'] },
+    { page: 'users',      icon: '👤', label: '用户账号', roles: ['admin'] },
+    { page: 'logs',       icon: '📜', label: '操作日志', roles: ['admin'] }
+  ];
+  tabs.filter(t => t.roles.includes(u.role)).forEach(t => {
+    const a = h('a', { 'data-page': t.page }, t.icon + ' ' + t.label);
+    if (t.page === currentPage) a.classList.add('active');
+    if (t.page === 'warn') {
+      const badge = h('span', { class: 'badge', id: 'navWarnBadge', style: 'display:none' }, '0');
+      a.appendChild(badge);
+    }
+    a.addEventListener('click', () => navigate(t.page));
+    nav.appendChild(a);
+  });
+}
+
+// 全局路由守卫：每次 navigate 前检查角色 + 页面是否存在
+function navigate(page) {
+  if (!sessionStorage.getItem('inv_logged_in')) { showLogin(); return; }
+  const u = currentUser();
+  if (!u) { showLogin(); return; }
+  // 防御：pages[page] 不存在 → 跳首页
+  if (!pages[page]) {
+    currentPage = 'dashboard';
+    renderTopNav();
+    pages.dashboard.render();
+    updateNavBadge();
+    return;
+  }
+  // 检查该页是否对当前角色开放
+  const visible = getVisibleTabs();
+  if (!visible.includes(page)) {
+    // 没权限：跳到第一个可见页
+    const first = visible[0] || 'dashboard';
+    currentPage = first;
+    renderTopNav();
+    pages[first].render();
+    updateNavBadge();
+    toast('⚠️ 您无权访问此页面，已跳到首页', 'err');
+    return;
+  }
+  currentPage = page;
+  renderTopNav();
+  pages[page].render();
+  updateNavBadge();
+}
+
+function updateNavBadge() {
+  const badge = $('#navWarnBadge');
+  if (!badge) return;  // 未登录/导航未渲染时 badge 不存在
+  const n = DB.warnList().length;
+  if (n > 0) { badge.textContent = n; badge.style.display = 'inline-block'; }
+  else badge.style.display = 'none';
+}
+
+// 悬浮加号：根据当前页面快速新增
+function quickAdd() {
+  switch (currentPage) {
+    case 'products':  return addProduct();
+    case 'inbound':    return addInbound();
+    case 'outbound':   return addOutbound();
+    case 'import':   return toast('请在"数据导入"页面上传 Excel 文件');
+    default: return toast('请先进入对应页面，悬浮加号会自动变成快速新增');
+  }
+}
+
+// CSV 导出（库存查询）
+function exportCSV() {
+  const list = DB.productStocks();
+  if (list.length === 0) return toast('没有可导出的数据', 'warn');
+  const rows = [['商品编号','商品名称','规格型号','单位','储存地点','累计入库','累计领用','当前库存','安全库存','状态']];
+  list.forEach(p => {
+    const inb = DB.getInbound().filter(x => x.productId === p.id).reduce((s,x) => s + Number(x.qty||0), 0);
+    const out = DB.getOutbound().filter(x => x.productId === p.id).reduce((s,x) => s + Number(x.qty||0), 0);
+    const isWarn = p.safetyStock != null && p.safetyStock !== '' && p.currentStock <= Number(p.safetyStock);
+    rows.push([p.id, p.name, p.spec||'', p.unit||'', p.location||'', inb, out, p.currentStock, p.safetyStock ?? '', isWarn ? '预警' : '正常']);
+  });
+  const csv = '\ufeff' + rows.map(r => r.map(cell => {
+    const s = String(cell).replace(/"/g, '""');
+    return /[",\n]/.test(s) ? `"${s}"` : s;
+  }).join(',')).join('\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `库存表_${today()}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+  toast('已导出 CSV，Excel 可直接打开');
+}
+
+// 导航绑定
+document.querySelectorAll('.topnav a').forEach(a => {
+  a.addEventListener('click', () => navigate(a.dataset.page));
+});
+
+// 启动
+navigate('dashboard');
+</script>
+</body>
+</html>
