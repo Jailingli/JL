@@ -22,8 +22,7 @@
 
 Windows x64 安装包已放在 [`installer` 分支](https://github.com/Jailingli/JL/tree/installer/dist)，可直接下载：
 
-- [安装版 Setup](https://raw.githubusercontent.com/Jailingli/JL/installer/dist/%E5%BA%93%E5%AD%98%E7%AE%A1%E7%90%86%E7%B3%BB%E7%BB%9F%20Setup%201.0.0.exe)（推荐，可卸载）
-- [便携版 Portable](https://raw.githubusercontent.com/Jailingli/JL/installer/dist/%E5%BA%93%E5%AD%98%E7%AE%A1%E7%90%86%E7%B3%BB%E7%BB%9F-v1.0.0-portable.exe)（免安装，双击运行）
+- [二合一安装包 v1.0.0](https://raw.githubusercontent.com/Jailingli/JL/installer/dist/%E5%BA%93%E5%AD%98%E7%AE%A1%E7%90%86%E7%B3%BB%E7%BB%9F-%E4%BA%8C%E5%90%88%E4%B8%80-v1.0.0.exe) —— 一个文件，双击后可选「安装到本机」或「便携模式」，两种方式功能完全相同。
 
 默认账号 `admin` / `admin123`。
 
