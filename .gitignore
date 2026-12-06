@@ -3,3 +3,7 @@ dist/
 .DS_Store
 npm-debug.log*
 *.log
+
+# Web 版运行时自动生成的数据库（含真实业务数据，切勿提交）
+web/data/db.json
+web/data/*.tmp

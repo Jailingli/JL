@@ -1,6 +1,6 @@
 # 库存管理系统
 
-一个简易的仓库库存管理系统，支持浏览器版和 Windows 桌面版（Electron）两种形态。
+一个简易的仓库库存管理系统，支持浏览器版、Windows 桌面版（Electron）和多人联网的 Web 版三种形态。
 
 ## 功能
 
@@ -35,9 +35,26 @@ npm run dist:win
 
 生成物在 `dist/` 目录。
 
+### Web 版（多人联网，推荐服务器部署）
+
+把 `web/` 文件夹整个放到服务器上，安装 Node.js 18+ 后运行：
+
+```bash
+cd web
+node server.js 8080
+```
+
+Windows 用户可直接双击 `启动服务-Windows.bat`，Linux/macOS 用 `./启动服务-Linux.sh`。
+
+然后其他人用浏览器访问 `http://服务器IP:8080` 即可，**多人共享同一份数据**。零第三方依赖，无需 `npm install`。详细部署步骤（含防火墙、开机自启、数据备份、从桌面版迁移）见 [`web/部署说明.md`](web/部署说明.md)。
+
 ## 数据存储
 
-所有数据保存在浏览器 `localStorage`（桌面版为 Electron 的 userData 目录），不会上传到任何服务器。请定期通过管理员账号导出备份。
+- **浏览器版**：保存在浏览器 `localStorage`
+- **桌面版**：保存在 Electron 的 userData 目录
+- **Web 版**：集中保存在服务器的 `web/data/db.json`，密码 scrypt 哈希，支持增量合并避免并发覆盖
+
+请定期通过管理员账号导出备份。
 
 ## 许可证
 
