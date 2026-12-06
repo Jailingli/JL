@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>库存管理系统 · 服务器版</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif; background: #f1f5f9; color: #1e293b; line-height: 1.6; }
+  .wrap { max-width: 820px; margin: 0 auto; padding: 28px 24px 40px; }
+  .head { display: flex; align-items: center; gap: 14px; margin-bottom: 22px; }
+  .logo { width: 46px; height: 46px; border-radius: 12px; background: linear-gradient(135deg,#14b8a6,#0891b2); display: flex; align-items: center; justify-content: center; color: #fff; font-size: 24px; }
+  .head h1 { font-size: 21px; font-weight: 700; }
+  .head p { font-size: 13px; color: #64748b; }
+  .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 20px 22px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.03); }
+  .card h2 { font-size: 15px; font-weight: 700; margin-bottom: 14px; display: flex; align-items: center; gap: 8px; }
+  .status { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 600; padding: 5px 12px; border-radius: 20px; }
+  .status.on { background: #dcfce7; color: #15803d; }
+  .status.off { background: #fee2e2; color: #b91c1c; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+  .url-row { display: flex; align-items: center; gap: 10px; padding: 11px 14px; border: 1px solid #e2e8f0; border-radius: 8px; margin-bottom: 9px; background: #f8fafc; }
+  .url-row .label { font-size: 12px; color: #64748b; min-width: 88px; }
+  .url-row .url { flex: 1; font-family: ui-monospace, monospace; font-size: 14px; color: #0f766e; font-weight: 600; word-break: break-all; user-select: all; }
+  .btn { border: none; border-radius: 7px; padding: 7px 13px; font-size: 13px; font-weight: 600; cursor: pointer; transition: .15s; }
+  .btn-primary { background: #0d9488; color: #fff; }
+  .btn-primary:hover { background: #0f766e; }
+  .btn-ghost { background: #e2e8f0; color: #334155; }
+  .btn-ghost:hover { background: #cbd5e1; }
+  .btn-sm { padding: 5px 10px; font-size: 12px; }
+  .field { display: flex; align-items: center; gap: 10px; margin-top: 8px; flex-wrap: wrap; }
+  .field label { font-size: 13px; color: #475569; }
+  input[type=number] { width: 110px; padding: 8px 10px; border: 1px solid #cbd5e1; border-radius: 7px; font-size: 14px; }
+  .path { font-family: ui-monospace, monospace; font-size: 12px; color: #475569; background: #f1f5f9; padding: 8px 11px; border-radius: 6px; word-break: break-all; flex: 1; }
+  .tip { font-size: 12px; color: #64748b; margin-top: 10px; line-height: 1.7; }
+  .alert { padding: 10px 14px; border-radius: 8px; font-size: 13px; margin-bottom: 14px; }
+  .alert.err { background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; }
+  .alert.ok { background: #f0fdf4; color: #166534; border: 1px solid #bbf7d0; }
+  .chk { display: flex; align-items: center; gap: 9px; font-size: 13px; cursor: pointer; }
+  .chk input { width: 16px; height: 16px; accent-color: #0d9488; }
+  .foot { text-align: center; font-size: 12px; color: #94a3b8; margin-top: 22px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 640px) { .grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="head">
+    <div class="logo">📦</div>
+    <div>
+      <h1>库存管理系统 · 服务器版</h1>
+      <p>服务已随程序启动 · 关闭窗口后仍在后台运行</p>
+    </div>
+  </div>
+
+  <div id="alertBox"></div>
+
+  <div class="card">
+    <h2>服务状态 <span id="statusBadge" class="status off"><span class="dot"></span>检测中...</span></h2>
+    <div id="urls"></div>
+    <div class="tip">其他电脑用浏览器打开上面的<strong>局域网地址</strong>即可访问，所有人共享同一份数据。本机可用 localhost 地址。</div>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>⚙️ 端口设置</h2>
+      <div class="field">
+        <label>端口</label>
+        <input type="number" id="portInput" min="1" max="65535" value="8080">
+        <button class="btn btn-primary btn-sm" id="restartBtn">更改并重启</button>
+      </div>
+      <div class="tip">若提示端口被占用，改成 8081、9000 等，记得访问地址里的端口也要跟着变。</div>
+    </div>
+
+    <div class="card">
+      <h2>🚀 开机自启</h2>
+      <label class="chk"><input type="checkbox" id="autoStart"> 开机自动启动服务</label>
+      <div class="tip">开启后，服务器重启也会自动运行本程序并在后台提供服务。</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>💾 数据位置</h2>
+    <div class="field">
+      <div class="path" id="dataDir">-</div>
+      <button class="btn btn-ghost btn-sm" id="openDataBtn">打开目录</button>
+    </div>
+    <div class="tip">数据保存在这里，不会因重装程序丢失。建议定期复制整个文件夹备份。</div>
+  </div>
+
+  <div class="card">
+    <h2>🔑 默认账号</h2>
+    <div class="tip" style="margin-top:0">
+      <strong>admin / admin123</strong> —— 首次登录后请立即在「账号管理」中修改密码。<br>
+      角色：管理员（全部权限）· 入库员（仅入库）· 领用员（仅领用）
+    </div>
+  </div>
+
+  <div class="foot">
+    <button class="btn btn-ghost btn-sm" id="hideBtn">最小化到托盘</button> ·
+    <button class="btn btn-ghost btn-sm" id="quitBtn" style="color:#b91c1c">退出并停止服务</button>
+    <br><span id="ver"></span>
+  </div>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+let lastStatus = null;
+
+function urlRow(label, url, isPrimary) {
+  const row = document.createElement('div');
+  row.className = 'url-row';
+  const l = document.createElement('span'); l.className = 'label'; l.textContent = label;
+  const u = document.createElement('span'); u.className = 'url'; u.textContent = url;
+  const open = document.createElement('button'); open.className = 'btn btn-primary btn-sm'; open.textContent = '打开';
+  open.onclick = () => window.api.openUrl(url);
+  const cp = document.createElement('button'); cp.className = 'btn btn-ghost btn-sm'; cp.textContent = '复制';
+  cp.onclick = () => { window.api.copyText(url); cp.textContent = '已复制'; setTimeout(() => cp.textContent = '复制', 1200); };
+  row.append(l, u, open, cp);
+  if (isPrimary) u.style.fontSize = '15px';
+  return row;
+}
+
+function render(s) {
+  lastStatus = s;
+  const badge = $('#statusBadge');
+  badge.className = 'status ' + (s.running ? 'on' : 'off');
+  badge.innerHTML = '<span class="dot"></span>' + (s.running ? '运行中' : '已停止');
+
+  const box = $('#alertBox');
+  box.innerHTML = '';
+  if (s.error) {
+    const d = document.createElement('div'); d.className = 'alert err'; d.textContent = '⚠️ ' + s.error; box.appendChild(d);
+  } else if (s.message && s.message !== '服务已启动') {
+    const d = document.createElement('div'); d.className = 'alert ok'; d.textContent = s.message; box.appendChild(d);
+  }
+
+  const urls = $('#urls');
+  urls.innerHTML = '';
+  if (s.running) {
+    urls.appendChild(urlRow('本机访问', 'http://localhost:' + s.port, true));
+    (s.ips || []).forEach(ip => urls.appendChild(urlRow(ip.name, 'http://' + ip.address + ':' + s.port, false)));
+    if (!s.ips || !s.ips.length) {
+      const d = document.createElement('div'); d.className = 'tip';
+      d.textContent = '未检测到局域网 IP，本机可用 localhost 地址访问。';
+      urls.appendChild(d);
+    }
+  } else {
+    const d = document.createElement('div'); d.className = 'tip'; d.textContent = '服务未运行，请检查端口设置。';
+    urls.appendChild(d);
+  }
+
+  $('#portInput').value = s.port;
+  $('#autoStart').checked = !!s.autoStart;
+  $('#dataDir').textContent = s.dataDir;
+  $('#ver').textContent = '版本 v' + s.version;
+}
+
+window.api.onStatus(render);
+window.api.getStatus().then(render);
+
+$('#restartBtn').onclick = async () => {
+  const btn = $('#restartBtn');
+  btn.disabled = true; btn.textContent = '重启中...';
+  try { await window.api.restart(Number($('#portInput').value)); }
+  catch (e) { alert('重启失败：' + e.message); }
+  btn.disabled = false; btn.textContent = '更改并重启';
+};
+$('#autoStart').onchange = e => window.api.setAutostart(e.target.checked);
+$('#openDataBtn').onclick = () => window.api.openPath(lastStatus ? lastStatus.dataDir : '');
+$('#hideBtn').onclick = () => window.api.hideWindow();
+$('#quitBtn').onclick = () => { if (confirm('退出后服务将停止，其他人将无法访问。确定退出吗？')) window.api.quitApp(); };
+</script>
+</body>
+</html>

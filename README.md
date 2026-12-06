@@ -1,6 +1,6 @@
 # 库存管理系统
 
-一个简易的仓库库存管理系统，支持浏览器版、Windows 桌面版（Electron）和多人联网的 Web 版三种形态。
+一个简易的仓库库存管理系统，支持浏览器版、Windows 桌面版（Electron）、多人联网 Web 版，以及双击即用的**服务器版 exe**（内置 Web 服务，无需装 Node.js）四种形态。
 
 ## 功能
 
@@ -48,11 +48,22 @@ Windows 用户可直接双击 `启动服务-Windows.bat`，Linux/macOS 用 `./�
 
 然后其他人用浏览器访问 `http://服务器IP:8080` 即可，**多人共享同一份数据**。零第三方依赖，无需 `npm install`。详细部署步骤（含防火墙、开机自启、数据备份、从桌面版迁移）见 [`web/部署说明.md`](web/部署说明.md)。
 
+### 服务器版 exe（最省事的多人方案）
+
+不想在服务器上装 Node.js、敲命令？直接用这个：双击 exe 即自动运行 Web 服务，窗口显示局域网访问地址。安装版/便携版在 [`installer` 分支](https://github.com/Jailingli/JL/tree/installer/dist)：
+
+- [服务器版安装版](https://raw.githubusercontent.com/Jailingli/JL/installer/dist/%E5%BA%93%E5%AD%98%E7%AE%A1%E7%90%86%E7%B3%BB%E7%BB%9F-%E6%9C%8D%E5%8A%A1%E5%99%A8%E7%89%88-Setup-1.0.0.exe)
+- [服务器版便携版](https://raw.githubusercontent.com/Jailingli/JL/installer/dist/%E5%BA%93%E5%AD%98%E7%AE%A1%E7%90%86%E7%B3%BB%E7%BB%9F-%E6%9C%8D%E5%8A%A1%E5%99%A8%E7%89%88-%E4%BE%BF%E6%90%BA%E7%89%88-1.0.0.exe)
+
+窗口可关（缩到托盘，服务继续），支持改端口、开机自启、一键复制地址。详见 [`服务器版说明.md`](服务器版说明.md)。
+
+自行构建：`npx electron-builder --win --x64 --config server-builder.json`。
+
 ## 数据存储
 
 - **浏览器版**：保存在浏览器 `localStorage`
 - **桌面版**：保存在 Electron 的 userData 目录
-- **Web 版**：集中保存在服务器的 `web/data/db.json`，密码 scrypt 哈希，支持增量合并避免并发覆盖
+- **Web 版 / 服务器版**：集中保存在服务端数据文件（Web 版为 `web/data/db.json`，服务器版为 `%LOCALAPPDATA%\库存管理系统-服务器版\inventory-data\db.json`），密码 scrypt 哈希，支持增量合并避免并发覆盖
 
 请定期通过管理员账号导出备份。
 

@@ -1,0 +1,38 @@
+{
+  "appId": "com.inventory.server",
+  "productName": "库存管理系统-服务器版",
+  "extraMetadata": {
+    "main": "server-app/main.js"
+  },
+  "directories": {
+    "output": "dist-server",
+    "buildResources": "build"
+  },
+  "files": [
+    "server-app/**/*",
+    "web/**/*",
+    "!web/data/**",
+    "package.json",
+    "build/icon.ico"
+  ],
+  "asar": true,
+  "win": {
+    "target": [
+      { "target": "nsis", "arch": ["x64"] },
+      { "target": "portable", "arch": ["x64"] }
+    ],
+    "icon": "build/icon.ico"
+  },
+  "nsis": {
+    "oneClick": false,
+    "perMachine": true,
+    "allowToChangeInstallationDirectory": true,
+    "createDesktopShortcut": true,
+    "createStartMenuShortcut": true,
+    "shortcutName": "库存管理系统-服务器版",
+    "artifactName": "库存管理系统-服务器版-Setup-${version}.exe"
+  },
+  "portable": {
+    "artifactName": "库存管理系统-服务器版-便携版-${version}.exe"
+  }
+}
